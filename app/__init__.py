@@ -1,0 +1,1 @@
+"""DanRitaWorld application package."""

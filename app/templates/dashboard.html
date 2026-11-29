@@ -1,0 +1,9 @@
+{% extends "base.html" %}
+{% block title %}Dashboard · DanRitaWorld{% endblock %}
+{% block content %}
+<section class="card">
+  <h1>Hi, {{ user.email }} 👋</h1>
+  <p class="muted">Member since {{ user.created_at.strftime('%B %d, %Y') }}.</p>
+  <p>This is your private dashboard. Build your features here.</p>
+</section>
+{% endblock %}

@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% block title %}Log in · DanRitaWorld{% endblock %}
+{% block content %}
+<section class="card auth">
+  <h1>Welcome back</h1>
+  {% if error %}<p class="error">{{ error }}</p>{% endif %}
+  <form method="post" action="/login">
+    <label>Email<input type="email" name="email" id="login-email" value="{{ email or '' }}" required autofocus></label>
+    <label>Password<input type="password" name="password" id="login-password" required></label>
+    <button type="submit" class="btn btn-primary full" id="login-submit">Log in</button>
+  </form>
+  <p class="muted">No account? <a href="/register">Sign up</a></p>
+</section>
+{% endblock %}

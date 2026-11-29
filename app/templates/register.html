@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% block title %}Sign up · DanRitaWorld{% endblock %}
+{% block content %}
+<section class="card auth">
+  <h1>Create account</h1>
+  {% if not allow_signup %}
+    <p class="muted">Sign-ups are currently closed.</p>
+  {% else %}
+    {% if error %}<p class="error">{{ error }}</p>{% endif %}
+    <form method="post" action="/register">
+      <label>Email<input type="email" name="email" id="register-email" value="{{ email or '' }}" required autofocus></label>
+      <label>Password<input type="password" name="password" id="register-password" minlength="8" required></label>
+      <button type="submit" class="btn btn-primary full" id="register-submit">Sign up</button>
+    </form>
+  {% endif %}
+  <p class="muted">Already have an account? <a href="/login">Log in</a></p>
+</section>
+{% endblock %}

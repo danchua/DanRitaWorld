@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>{% block title %}DanRitaWorld{% endblock %}</title>
+  <meta name="description" content="{% block description %}DanRitaWorld – Dan & Rita's corner of the internet.{% endblock %}">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="{{ url_for('static', path='css/style.css') }}">
+</head>
+<body>
+  <div class="bg-orbs" aria-hidden="true"><span></span><span></span><span></span></div>
+  <header class="nav">
+    <a href="/" class="brand" id="nav-home">Dan<span>Rita</span>World</a>
+    <nav>
+      {% if user %}
+        <a href="/dashboard" id="nav-dashboard">Dashboard</a>
+        <form action="/logout" method="post" class="inline">
+          <button type="submit" class="btn btn-ghost" id="nav-logout">Log out</button>
+        </form>
+      {% else %}
+        <a href="/login" id="nav-login">Log in</a>
+        <a href="/register" class="btn btn-primary" id="nav-register">Sign up</a>
+      {% endif %}
+    </nav>
+  </header>
+  <main class="container">
+    {% block content %}{% endblock %}
+  </main>
+  <footer class="footer">© DanRitaWorld · danritaworld.ca</footer>
+</body>
+</html>

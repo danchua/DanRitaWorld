@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% block content %}
+<section class="hero">
+  <p class="eyebrow">Welcome to</p>
+  <h1>Dan<span class="grad">Rita</span>World</h1>
+  <p class="lead">Our little corner of the internet. Under construction — great things coming soon.</p>
+  <div class="actions">
+    {% if user %}
+      <a href="/dashboard" class="btn btn-primary" id="hero-dashboard">Go to dashboard</a>
+    {% else %}
+      <a href="/register" class="btn btn-primary" id="hero-register">Get started</a>
+      <a href="/login" class="btn btn-ghost" id="hero-login">Log in</a>
+    {% endif %}
+  </div>
+</section>
+{% endblock %}
