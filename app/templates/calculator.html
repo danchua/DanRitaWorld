@@ -1,0 +1,724 @@
+{% extends "base.html" %}
+{% block title %}Calculator · DanRitaWorld{% endblock %}
+{% block description %}Standard &amp; scientific calculator with history on DanRitaWorld.{% endblock %}
+{% block content %}
+<section class="calc-layout">
+  <div class="card calc-card">
+    <div class="calc-header">
+      <div>
+        <p class="eyebrow">Utility</p>
+        <h1>Calculator</h1>
+      </div>
+      <div class="calc-mode-group" role="tablist" aria-label="Calculator mode">
+        <button type="button" class="calc-mode-btn is-active" id="mode-standard" role="tab" aria-selected="true">Standard</button>
+        <button type="button" class="calc-mode-btn" id="mode-scientific" role="tab" aria-selected="false">Scientific</button>
+      </div>
+    </div>
+
+    <div class="calc-display" aria-live="polite">
+      <div class="calc-display-meta">
+        <span class="calc-mem-badge" id="calc-mem-badge" hidden>M: <strong id="calc-mem-val">0</strong></span>
+        <span class="calc-angle-badge" id="calc-angle-badge" hidden>DEG</span>
+        <button type="button" class="calc-copy-btn" id="calc-copy" title="Copy result">Copy</button>
+      </div>
+      <div class="calc-expr" id="calc-expr">&nbsp;</div>
+      <div class="calc-output" id="calc-output">0</div>
+    </div>
+
+    <div class="calc-memory-bar" aria-label="Memory functions">
+      <button type="button" class="calc-mem-btn" data-mem="MC" title="Memory Clear">MC</button>
+      <button type="button" class="calc-mem-btn" data-mem="MR" title="Memory Recall">MR</button>
+      <button type="button" class="calc-mem-btn" data-mem="M+" title="Memory Add">M+</button>
+      <button type="button" class="calc-mem-btn" data-mem="M-" title="Memory Subtract">M−</button>
+    </div>
+
+    <div class="calc-sci-grid" id="calc-sci-grid" hidden>
+      <button type="button" class="calc-key calc-key-sci" data-action="angle" id="calc-angle-btn">DEG</button>
+      <button type="button" class="calc-key calc-key-sci" data-fn="sin(">sin</button>
+      <button type="button" class="calc-key calc-key-sci" data-fn="cos(">cos</button>
+      <button type="button" class="calc-key calc-key-sci" data-fn="tan(">tan</button>
+      <button type="button" class="calc-key calc-key-sci" data-val="(">(</button>
+
+      <button type="button" class="calc-key calc-key-sci" data-fn="ln(">ln</button>
+      <button type="button" class="calc-key calc-key-sci" data-fn="log(">log</button>
+      <button type="button" class="calc-key calc-key-sci" data-fn="sqrt(">√</button>
+      <button type="button" class="calc-key calc-key-sci" data-val="^2">x²</button>
+      <button type="button" class="calc-key calc-key-sci" data-val=")">)</button>
+
+      <button type="button" class="calc-key calc-key-sci" data-val="^">xʸ</button>
+      <button type="button" class="calc-key calc-key-sci" data-action="inv">1/x</button>
+      <button type="button" class="calc-key calc-key-sci" data-val="!">n!</button>
+      <button type="button" class="calc-key calc-key-sci" data-val="π">π</button>
+      <button type="button" class="calc-key calc-key-sci" data-val="e">e</button>
+    </div>
+
+    <div class="calc-grid" id="calc-grid">
+      <button type="button" class="calc-key calc-key-fn" data-action="clear">AC</button>
+      <button type="button" class="calc-key calc-key-fn" data-action="backspace" aria-label="Backspace">⌫</button>
+      <button type="button" class="calc-key calc-key-fn" data-val="%">%</button>
+      <button type="button" class="calc-key calc-key-op" data-val="÷">÷</button>
+
+      <button type="button" class="calc-key" data-val="7">7</button>
+      <button type="button" class="calc-key" data-val="8">8</button>
+      <button type="button" class="calc-key" data-val="9">9</button>
+      <button type="button" class="calc-key calc-key-op" data-val="×">×</button>
+
+      <button type="button" class="calc-key" data-val="4">4</button>
+      <button type="button" class="calc-key" data-val="5">5</button>
+      <button type="button" class="calc-key" data-val="6">6</button>
+      <button type="button" class="calc-key calc-key-op" data-val="−">−</button>
+
+      <button type="button" class="calc-key" data-val="1">1</button>
+      <button type="button" class="calc-key" data-val="2">2</button>
+      <button type="button" class="calc-key" data-val="3">3</button>
+      <button type="button" class="calc-key calc-key-op" data-val="+">+</button>
+
+      <button type="button" class="calc-key calc-key-fn" data-action="negate">±</button>
+      <button type="button" class="calc-key" data-val="0">0</button>
+      <button type="button" class="calc-key" data-val=".">.</button>
+      <button type="button" class="calc-key calc-key-eq" data-action="equals">=</button>
+    </div>
+
+    <p class="calc-kbd-hint muted">Keyboard supported: <code>0-9</code>, <code>+ − * / ( ) % ^</code>, <code>Enter</code>, <code>Backspace</code>, <code>Esc</code></p>
+  </div>
+
+  <aside class="card calc-history-card">
+    <div class="calc-history-header">
+      <h2>History</h2>
+      <button type="button" class="btn btn-ghost btn-sm" id="calc-history-clear" hidden>Clear</button>
+    </div>
+    <p class="muted calc-history-empty" id="calc-history-empty">Your recent calculations will appear here. Click any entry to reuse its result.</p>
+    <ul class="calc-history-list" id="calc-history-list" hidden></ul>
+  </aside>
+</section>
+
+<script>
+(() => {
+  const STORAGE_KEY = "danrita_calc_history_v1";
+  const MAX_HISTORY = 30;
+
+  const exprEl = document.getElementById("calc-expr");
+  const outputEl = document.getElementById("calc-output");
+  const copyBtn = document.getElementById("calc-copy");
+  const memBadge = document.getElementById("calc-mem-badge");
+  const memValEl = document.getElementById("calc-mem-val");
+  const angleBadge = document.getElementById("calc-angle-badge");
+  const angleBtn = document.getElementById("calc-angle-btn");
+  const sciGrid = document.getElementById("calc-sci-grid");
+  const modeStdBtn = document.getElementById("mode-standard");
+  const modeSciBtn = document.getElementById("mode-scientific");
+  const historyListEl = document.getElementById("calc-history-list");
+  const historyEmptyEl = document.getElementById("calc-history-empty");
+  const historyClearBtn = document.getElementById("calc-history-clear");
+
+  let expression = "";
+  let lastResult = null;
+  let justEvaluated = false;
+  let hasError = false;
+  let memory = 0;
+  let useDegrees = true;
+  let scientificMode = false;
+  let history = loadHistory();
+
+  function loadHistory() {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      const parsed = raw ? JSON.parse(raw) : [];
+      return Array.isArray(parsed) ? parsed.slice(0, MAX_HISTORY) : [];
+    } catch {
+      return [];
+    }
+  }
+
+  function saveHistory() {
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(history.slice(0, MAX_HISTORY)));
+    } catch {}
+  }
+
+  function cleanFloat(n) {
+    if (!Number.isFinite(n)) return n;
+    if (Math.abs(n) < 1e-12) return 0;
+    return Number(n.toPrecision(12));
+  }
+
+  function formatNumber(n) {
+    if (!Number.isFinite(n)) return "Error";
+    const cleaned = cleanFloat(n);
+    if (cleaned === 0) return "0";
+    const abs = Math.abs(cleaned);
+    if (abs >= 1e12 || (abs > 0 && abs < 1e-7)) {
+      return cleaned.toExponential(6).replace(/\.?0+e/, "e");
+    }
+    const str = String(cleaned);
+    const [intPart, decPart] = str.split(".");
+    const formattedInt = intPart.replace(/\B(?=(\d{3})+(?!\d))/g, ",");
+    return decPart !== undefined ? `${formattedInt}.${decPart}` : formattedInt;
+  }
+
+  function formatExpressionForDisplay(expr) {
+    return expr.replace(/sqrt\(/g, "√(");
+  }
+
+  function tokenize(input) {
+    const tokens = [];
+    let i = 0;
+    const s = input.replace(/\s+/g, "");
+
+    while (i < s.length) {
+      const ch = s[i];
+
+      if (/[0-9.]/.test(ch)) {
+        let num = "";
+        let dots = 0;
+        while (i < s.length && /[0-9.]/.test(s[i])) {
+          if (s[i] === ".") dots++;
+          if (dots > 1) throw new Error("Invalid number");
+          num += s[i++];
+        }
+        if (i < s.length && (s[i] === "e" || s[i] === "E") && (i + 1 < s.length) && (/[0-9]/.test(s[i + 1]) || ((s[i + 1] === "+" || s[i + 1] === "-") && /[0-9]/.test(s[i + 2] || "")))) {
+          num += s[i++];
+          if (s[i] === "+" || s[i] === "-") num += s[i++];
+          while (i < s.length && /[0-9]/.test(s[i])) num += s[i++];
+        }
+        const val = parseFloat(num);
+        if (Number.isNaN(val)) throw new Error("Invalid number");
+        tokens.push({ type: "num", value: val });
+        continue;
+      }
+
+      if (ch === "π") {
+        tokens.push({ type: "num", value: Math.PI });
+        i++;
+        continue;
+      }
+
+      if (ch === "e" && !/[a-zA-Z]/.test(s[i + 1] || "")) {
+        tokens.push({ type: "num", value: Math.E });
+        i++;
+        continue;
+      }
+
+      if (/[a-zA-Z]/.test(ch)) {
+        let name = "";
+        while (i < s.length && /[a-zA-Z]/.test(s[i])) name += s[i++];
+        const fn = name.toLowerCase();
+        if (["sin", "cos", "tan", "ln", "log", "sqrt"].includes(fn)) {
+          tokens.push({ type: "fn", value: fn });
+        } else {
+          throw new Error("Unknown function");
+        }
+        continue;
+      }
+
+      if (ch === "+" || ch === "-" || ch === "−" || ch === "*" || ch === "×" || ch === "/" || ch === "÷" || ch === "^") {
+        const map = { "−": "-", "×": "*", "÷": "/" };
+        tokens.push({ type: "op", value: map[ch] || ch });
+        i++;
+        continue;
+      }
+
+      if (ch === "(" || ch === ")" || ch === "%" || ch === "!") {
+        tokens.push({ type: ch, value: ch });
+        i++;
+        continue;
+      }
+
+      throw new Error("Invalid character");
+    }
+
+    // Insert implicit multiplication: e.g. 2(3), (2)(3), 2π, 3sin(30), 5%(2), 4!(2)
+    const expanded = [];
+    for (let j = 0; j < tokens.length; j++) {
+      const curr = tokens[j];
+      if (j > 0) {
+        const prev = tokens[j - 1];
+        const prevIsVal = prev.type === "num" || prev.type === ")" || prev.type === "%" || prev.type === "!";
+        const currStartsVal = curr.type === "num" || curr.type === "(" || curr.type === "fn";
+        if (prevIsVal && currStartsVal) {
+          expanded.push({ type: "op", value: "*" });
+        }
+      }
+      expanded.push(curr);
+    }
+
+    return expanded;
+  }
+
+  function factorial(n) {
+    if (!Number.isInteger(n) || n < 0) throw new Error("Factorial requires non-negative integer");
+    if (n > 170) throw new Error("Overflow");
+    let res = 1;
+    for (let k = 2; k <= n; k++) res *= k;
+    return res;
+  }
+
+  function evaluateExpression(rawExpr) {
+    if (!rawExpr.trim()) return 0;
+
+    // Auto-close unmatched opening parentheses
+    let balanced = rawExpr;
+    let openCount = 0;
+    for (const ch of balanced) {
+      if (ch === "(") openCount++;
+      else if (ch === ")") openCount--;
+    }
+    if (openCount > 0) balanced += ")".repeat(openCount);
+
+    const tokens = tokenize(balanced);
+    if (!tokens.length) return 0;
+
+    let pos = 0;
+    const peek = () => tokens[pos];
+    const consume = () => tokens[pos++];
+
+    function parseAddSub() {
+      let left = parseMulDiv();
+      while (peek() && peek().type === "op" && (peek().value === "+" || peek().value === "-")) {
+        const op = consume().value;
+        const right = parseMulDiv();
+        left = op === "+" ? left + right : left - right;
+      }
+      return left;
+    }
+
+    function parseMulDiv() {
+      let left = parseUnary();
+      while (peek() && peek().type === "op" && (peek().value === "*" || peek().value === "/")) {
+        const op = consume().value;
+        const right = parseUnary();
+        if (op === "/") {
+          if (right === 0) throw new Error("Cannot divide by zero");
+          left = left / right;
+        } else {
+          left = left * right;
+        }
+      }
+      return left;
+    }
+
+    function parseUnary() {
+      if (peek() && peek().type === "op" && (peek().value === "+" || peek().value === "-")) {
+        const op = consume().value;
+        const val = parseUnary();
+        return op === "-" ? -val : val;
+      }
+      return parsePower();
+    }
+
+    function parsePower() {
+      let base = parsePostfix();
+      if (peek() && peek().type === "op" && peek().value === "^") {
+        consume();
+        const exp = parseUnary();
+        const res = Math.pow(base, exp);
+        if (Number.isNaN(res)) throw new Error("Invalid domain");
+        return res;
+      }
+      return base;
+    }
+
+    function parsePostfix() {
+      let val = parsePrimary();
+      while (peek() && (peek().type === "%" || peek().type === "!")) {
+        const t = consume();
+        if (t.type === "%") val = val / 100;
+        else if (t.type === "!") val = factorial(cleanFloat(val));
+      }
+      return val;
+    }
+
+    function parsePrimary() {
+      const t = peek();
+      if (!t) throw new Error("Incomplete expression");
+
+      if (t.type === "num") {
+        consume();
+        return t.value;
+      }
+
+      if (t.type === "fn") {
+        const fn = consume().value;
+        let arg;
+        if (peek() && peek().type === "(") {
+          consume();
+          arg = parseAddSub();
+          if (!peek() || peek().type !== ")") throw new Error("Missing closing parenthesis");
+          consume();
+        } else {
+          arg = parseUnary();
+        }
+        const rad = useDegrees ? (arg * Math.PI) / 180 : arg;
+        if (fn === "sin") return Math.sin(rad);
+        if (fn === "cos") return Math.cos(rad);
+        if (fn === "tan") {
+          const c = Math.cos(rad);
+          if (Math.abs(c) < 1e-12) throw new Error("Undefined");
+          return Math.tan(rad);
+        }
+        if (fn === "ln") {
+          if (arg <= 0) throw new Error("Invalid domain");
+          return Math.log(arg);
+        }
+        if (fn === "log") {
+          if (arg <= 0) throw new Error("Invalid domain");
+          return Math.log10(arg);
+        }
+        if (fn === "sqrt") {
+          if (arg < 0) throw new Error("Invalid domain");
+          return Math.sqrt(arg);
+        }
+      }
+
+      if (t.type === "(") {
+        consume();
+        const val = parseAddSub();
+        if (!peek() || peek().type !== ")") throw new Error("Missing closing parenthesis");
+        consume();
+        return val;
+      }
+
+      throw new Error("Invalid expression");
+    }
+
+    const result = parseAddSub();
+    if (pos < tokens.length) throw new Error("Invalid expression");
+    if (!Number.isFinite(result)) throw new Error("Result out of range");
+    return cleanFloat(result);
+  }
+
+  function updateDisplay() {
+    if (hasError) return;
+    if (!expression) {
+      exprEl.innerHTML = "&nbsp;";
+      outputEl.textContent = "0";
+      outputEl.classList.remove("is-error");
+      return;
+    }
+
+    if (justEvaluated && lastResult !== null) {
+      outputEl.textContent = formatNumber(lastResult);
+      outputEl.classList.remove("is-error");
+      return;
+    }
+
+    exprEl.textContent = formatExpressionForDisplay(expression);
+    outputEl.classList.remove("is-error");
+
+    // Live preview if expression evaluates cleanly
+    try {
+      const preview = evaluateExpression(expression);
+      outputEl.textContent = formatNumber(preview);
+    } catch {
+      outputEl.textContent = formatExpressionForDisplay(expression);
+    }
+  }
+
+  function updateMemoryUI() {
+    if (memory !== 0) {
+      memValEl.textContent = formatNumber(memory);
+      memBadge.hidden = false;
+    } else {
+      memBadge.hidden = true;
+    }
+  }
+
+  function renderHistory() {
+    historyListEl.innerHTML = "";
+    if (!history.length) {
+      historyEmptyEl.hidden = false;
+      historyListEl.hidden = true;
+      historyClearBtn.hidden = true;
+      return;
+    }
+    historyEmptyEl.hidden = true;
+    historyListEl.hidden = false;
+    historyClearBtn.hidden = false;
+
+    history.forEach((item) => {
+      const li = document.createElement("li");
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "calc-history-item";
+      btn.innerHTML = `<span class="calc-history-expr"></span><strong class="calc-history-res"></strong>`;
+      btn.querySelector(".calc-history-expr").textContent = `${formatExpressionForDisplay(item.expr)} =`;
+      btn.querySelector(".calc-history-res").textContent = formatNumber(item.result);
+      btn.addEventListener("click", () => {
+        hasError = false;
+        justEvaluated = false;
+        expression = String(item.result);
+        lastResult = item.result;
+        updateDisplay();
+      });
+      li.appendChild(btn);
+      historyListEl.appendChild(li);
+    });
+  }
+
+  function isOperator(ch) {
+    return ["+", "−", "-", "×", "*", "÷", "/", "^"].includes(ch);
+  }
+
+  function appendValue(val) {
+    if (hasError) {
+      expression = "";
+      hasError = false;
+    }
+
+    if (justEvaluated) {
+      if (isOperator(val) || val === "%" || val === "!" || val === "^2") {
+        expression = String(lastResult ?? 0);
+      } else {
+        expression = "";
+      }
+      justEvaluated = false;
+    }
+
+    if (isOperator(val)) {
+      if (!expression) {
+        if (val === "−" || val === "-") {
+          expression = "−";
+          updateDisplay();
+        }
+        return;
+      }
+      const last = expression[expression.length - 1];
+      if (isOperator(last)) {
+        expression = expression.slice(0, -1) + val;
+        updateDisplay();
+        return;
+      }
+    }
+
+    if (val === ".") {
+      const lastNum = expression.split(/[^0-9.]/).pop() || "";
+      if (lastNum.includes(".")) return;
+      if (!lastNum) expression += "0";
+    }
+
+    expression += val;
+    updateDisplay();
+  }
+
+  function appendFunction(fnToken) {
+    if (hasError) {
+      expression = "";
+      hasError = false;
+    }
+    if (justEvaluated) {
+      expression = "";
+      justEvaluated = false;
+    }
+    expression += fnToken;
+    updateDisplay();
+  }
+
+  function clearAll() {
+    expression = "";
+    lastResult = null;
+    justEvaluated = false;
+    hasError = false;
+    updateDisplay();
+  }
+
+  function backspace() {
+    if (hasError || justEvaluated) {
+      clearAll();
+      return;
+    }
+    const fnMatch = expression.match(/(sin|cos|tan|ln|log|sqrt)\($/);
+    if (fnMatch) {
+      expression = expression.slice(0, -fnMatch[0].length);
+    } else {
+      expression = expression.slice(0, -1);
+    }
+    updateDisplay();
+  }
+
+  function negate() {
+    if (hasError) return;
+    if (justEvaluated && lastResult !== null) {
+      const negated = cleanFloat(-lastResult);
+      expression = String(negated);
+      lastResult = negated;
+      justEvaluated = false;
+      updateDisplay();
+      return;
+    }
+    if (!expression) {
+      expression = "−";
+      updateDisplay();
+      return;
+    }
+    if (expression.startsWith("−") || expression.startsWith("-")) {
+      expression = expression.slice(1);
+    } else {
+      expression = `−(${expression})`;
+    }
+    updateDisplay();
+  }
+
+  function reciprocal() {
+    if (hasError) return;
+    const base = justEvaluated && lastResult !== null ? String(lastResult) : expression;
+    if (!base) return;
+    expression = `1÷(${base})`;
+    justEvaluated = false;
+    evaluateNow();
+  }
+
+  function evaluateNow() {
+    if (!expression.trim()) return;
+    try {
+      const result = evaluateExpression(expression);
+      const displayExpr = formatExpressionForDisplay(expression);
+      exprEl.textContent = `${displayExpr} =`;
+      outputEl.textContent = formatNumber(result);
+      outputEl.classList.remove("is-error");
+
+      history.unshift({ expr: expression, result });
+      if (history.length > MAX_HISTORY) history.length = MAX_HISTORY;
+      saveHistory();
+      renderHistory();
+
+      lastResult = result;
+      expression = String(result);
+      justEvaluated = true;
+      hasError = false;
+    } catch (err) {
+      hasError = true;
+      justEvaluated = false;
+      outputEl.textContent = err.message || "Error";
+      outputEl.classList.add("is-error");
+    }
+  }
+
+  function getCurrentNumericValue() {
+    if (hasError) return null;
+    if (justEvaluated && lastResult !== null) return lastResult;
+    if (!expression.trim()) return 0;
+    try {
+      return evaluateExpression(expression);
+    } catch {
+      return null;
+    }
+  }
+
+  function handleMemory(cmd) {
+    if (cmd === "MC") {
+      memory = 0;
+      updateMemoryUI();
+    } else if (cmd === "MR") {
+      if (hasError || justEvaluated) {
+        expression = "";
+        hasError = false;
+        justEvaluated = false;
+      }
+      expression += String(memory);
+      updateDisplay();
+    } else if (cmd === "M+" || cmd === "M-") {
+      const val = getCurrentNumericValue();
+      if (val === null) return;
+      memory = cleanFloat(cmd === "M+" ? memory + val : memory - val);
+      updateMemoryUI();
+    }
+  }
+
+  function setMode(isSci) {
+    scientificMode = isSci;
+    sciGrid.hidden = !isSci;
+    angleBadge.hidden = !isSci;
+    modeStdBtn.classList.toggle("is-active", !isSci);
+    modeStdBtn.setAttribute("aria-selected", String(!isSci));
+    modeSciBtn.classList.toggle("is-active", isSci);
+    modeSciBtn.setAttribute("aria-selected", String(isSci));
+  }
+
+  modeStdBtn.addEventListener("click", () => setMode(false));
+  modeSciBtn.addEventListener("click", () => setMode(true));
+
+  document.querySelectorAll(".calc-key").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const val = btn.dataset.val;
+      const fn = btn.dataset.fn;
+      const action = btn.dataset.action;
+
+      if (val !== undefined) appendValue(val);
+      else if (fn !== undefined) appendFunction(fn);
+      else if (action === "clear") clearAll();
+      else if (action === "backspace") backspace();
+      else if (action === "negate") negate();
+      else if (action === "equals") evaluateNow();
+      else if (action === "inv") reciprocal();
+      else if (action === "angle") {
+        useDegrees = !useDegrees;
+        const label = useDegrees ? "DEG" : "RAD";
+        angleBtn.textContent = label;
+        angleBadge.textContent = label;
+        updateDisplay();
+      }
+    });
+  });
+
+  document.querySelectorAll(".calc-mem-btn").forEach((btn) => {
+    btn.addEventListener("click", () => handleMemory(btn.dataset.mem));
+  });
+
+  historyClearBtn.addEventListener("click", () => {
+    history = [];
+    saveHistory();
+    renderHistory();
+  });
+
+  copyBtn.addEventListener("click", async () => {
+    const val = getCurrentNumericValue();
+    const text = val !== null ? String(val) : outputEl.textContent;
+    try {
+      await navigator.clipboard.writeText(text);
+      copyBtn.textContent = "Copied!";
+      setTimeout(() => { copyBtn.textContent = "Copy"; }, 1400);
+    } catch {}
+  });
+
+  document.addEventListener("keydown", (e) => {
+    if (e.metaKey || e.ctrlKey || e.altKey) return;
+    const tag = (e.target && e.target.tagName) || "";
+    if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
+
+    const key = e.key;
+    if (/^[0-9.]$/.test(key)) {
+      e.preventDefault();
+      appendValue(key);
+    } else if (key === "+") {
+      e.preventDefault();
+      appendValue("+");
+    } else if (key === "-") {
+      e.preventDefault();
+      appendValue("−");
+    } else if (key === "*") {
+      e.preventDefault();
+      appendValue("×");
+    } else if (key === "/") {
+      e.preventDefault();
+      appendValue("÷");
+    } else if (key === "%" || key === "(" || key === ")" || key === "^" || key === "!") {
+      e.preventDefault();
+      appendValue(key);
+    } else if (key === "Enter" || key === "=") {
+      e.preventDefault();
+      evaluateNow();
+    } else if (key === "Backspace") {
+      e.preventDefault();
+      backspace();
+    } else if (key === "Escape" || key === "Delete") {
+      e.preventDefault();
+      clearAll();
+    }
+  });
+
+  updateMemoryUI();
+  renderHistory();
+  updateDisplay();
+})();
+</script>
+{% endblock %}

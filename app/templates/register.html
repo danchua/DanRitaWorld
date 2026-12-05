@@ -7,9 +7,9 @@
     <p class="muted">Sign-ups are currently closed.</p>
   {% else %}
     {% if error %}<p class="error">{{ error }}</p>{% endif %}
-    <form method="post" action="/register">
-      <label>Email<input type="email" name="email" id="register-email" value="{{ email or '' }}" required autofocus></label>
-      <label>Password<input type="password" name="password" id="register-password" minlength="8" required></label>
+    <form method="post" action="/register" autocomplete="off" data-form-type="other">
+      <label>Email<input type="text" inputmode="email" name="email" id="register-email" autocomplete="off" autocapitalize="none" spellcheck="false" data-lpignore="true" data-1p-ignore data-bwignore required autofocus></label>
+      <label>Password<input type="password" name="password" id="register-password" autocomplete="new-password" data-lpignore="true" data-1p-ignore data-bwignore minlength="8" required></label>
       <button type="submit" class="btn btn-primary full" id="register-submit">Sign up</button>
     </form>
   {% endif %}

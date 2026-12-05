@@ -3,12 +3,124 @@
 {% block content %}
 <section class="card auth">
   <h1>Welcome back</h1>
-  {% if error %}<p class="error">{{ error }}</p>{% endif %}
-  <form method="post" action="/login">
-    <label>Email<input type="email" name="email" id="login-email" value="{{ email or '' }}" required autofocus></label>
-    <label>Password<input type="password" name="password" id="login-password" required></label>
+  <p class="error" id="login-error" {% if not error %}hidden{% endif %}>{{ error or '' }}</p>
+  <form method="post" action="/login" id="login-form" autocomplete="off" data-form-type="other">
+    <input type="hidden" name="next_url" id="login-next" value="{{ next_url or '' }}">
+    <label>
+      Email
+      <input
+        type="text"
+        inputmode="email"
+        name="email"
+        id="login-email"
+        autocomplete="off"
+        autocapitalize="none"
+        autocorrect="off"
+        spellcheck="false"
+        data-lpignore="true"
+        data-1p-ignore
+        data-bwignore
+        data-form-type="other"
+        readonly
+        required
+      >
+    </label>
+    <label>
+      Password
+      <input
+        type="password"
+        name="password"
+        id="login-password"
+        autocomplete="new-password"
+        data-lpignore="true"
+        data-1p-ignore
+        data-bwignore
+        data-form-type="other"
+        readonly
+        required
+      >
+    </label>
     <button type="submit" class="btn btn-primary full" id="login-submit">Log in</button>
   </form>
-  <p class="muted">No account? <a href="/register">Sign up</a></p>
 </section>
+<script>
+(() => {
+  const form = document.getElementById("login-form");
+  const emailEl = document.getElementById("login-email");
+  const passEl = document.getElementById("login-password");
+  const errEl = document.getElementById("login-error");
+  const submitBtn = document.getElementById("login-submit");
+  if (!form || !emailEl || !passEl) return;
+
+  const unlock = (el) => {
+    if (el.hasAttribute("readonly")) el.removeAttribute("readonly");
+  };
+  [emailEl, passEl].forEach((el) => {
+    el.addEventListener("pointerdown", () => unlock(el));
+    el.addEventListener("focus", () => unlock(el));
+    el.addEventListener("keydown", () => unlock(el));
+  });
+
+  // Always clear inputs on page show / back-forward cache restore
+  const clearFields = () => {
+    emailEl.value = "";
+    passEl.value = "";
+  };
+  window.addEventListener("pageshow", clearFields);
+  clearFields();
+
+  // Submit via fetch and clear fields before redirect so browser password managers do not prompt to save
+  form.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const email = emailEl.value.trim();
+    const password = passEl.value;
+    if (!email || !password) return;
+
+    if (errEl) {
+      errEl.hidden = true;
+      errEl.textContent = "";
+    }
+    if (submitBtn) submitBtn.disabled = true;
+
+    const nextEl = document.getElementById("login-next");
+    const body = new URLSearchParams();
+    body.set("email", email);
+    body.set("password", password);
+    if (nextEl && nextEl.value) body.set("next_url", nextEl.value);
+
+    try {
+      const resp = await fetch("/login", {
+        method: "POST",
+        headers: { "Content-Type": "application/x-www-form-urlencoded" },
+        body,
+        credentials: "same-origin",
+        redirect: "follow",
+      });
+
+      if (resp.ok && resp.redirected) {
+        clearFields();
+        window.location.replace(resp.url);
+        return;
+      }
+
+      const html = await resp.text();
+      const doc = new DOMParser().parseFromString(html, "text/html");
+      const msg = doc.querySelector(".error")?.textContent?.trim() || "Invalid email or password.";
+      passEl.value = "";
+      if (errEl) {
+        errEl.textContent = msg;
+        errEl.hidden = false;
+      }
+    } catch {
+      passEl.value = "";
+      if (errEl) {
+        errEl.textContent = "Could not complete login. Please try again.";
+        errEl.hidden = false;
+      }
+    } finally {
+      if (submitBtn) submitBtn.disabled = false;
+    }
+  });
+})();
+</script>
 {% endblock %}

@@ -1,0 +1,168 @@
+{% extends "base.html" %}
+{% block title %}Convert File · DanRitaWorld{% endblock %}
+{% block content %}
+<section class="card drop-card">
+  <div class="admin-header">
+    <div>
+      <p class="eyebrow">HEIC to JPEG</p>
+      <h1>Convert File</h1>
+      <p class="muted">Select one or more <strong>HEIC / HEIF</strong> photos (up to {{ max_files }} at a time) and download them neatly zipped as <strong>JPEG</strong> files.</p>
+    </div>
+    <span class="badge">HEIC → JPG</span>
+  </div>
+
+  <form id="convert-form" class="upload-form" autocomplete="off">
+    <label class="file-drop" id="convert-drop-zone">
+      <span id="convert-file-label">Choose HEIC / HEIF files (multiple allowed)</span>
+      <input type="file" id="convert-files" name="files" accept=".heic,.heif,image/heic,image/heif" multiple required>
+    </label>
+
+    <ul id="convert-file-list" class="convert-file-list" hidden></ul>
+
+    <div class="form-row">
+      <label>
+        JPEG Quality
+        <select id="convert-quality" name="quality">
+          <option value="96">Maximum (96%)</option>
+          <option value="92" selected>High (92% — Recommended)</option>
+          <option value="82">Standard (82% — Smaller files)</option>
+        </select>
+      </label>
+      {% if needs_passcode %}
+      <label>
+        Passcode
+        <input type="password" id="convert-passcode" name="passcode" placeholder="Enter shared passcode" autocomplete="one-time-code" data-lpignore="true" data-1p-ignore data-bwignore required>
+      </label>
+      {% endif %}
+    </div>
+
+    <div class="drop-actions">
+      <button type="submit" class="btn btn-primary" id="convert-submit">Convert &amp; Download ZIP</button>
+      <button type="button" class="btn btn-ghost" id="convert-clear" hidden>Clear</button>
+    </div>
+  </form>
+
+  <div id="convert-progress-wrap" class="progress-wrap" hidden>
+    <div class="progress-top">
+      <span id="convert-status">Converting files...</span>
+    </div>
+    <div class="progress-track">
+      <div class="progress-bar progress-indeterminate"></div>
+    </div>
+  </div>
+
+  <p id="convert-error" class="error" hidden></p>
+  <p id="convert-result" class="notice" hidden></p>
+</section>
+
+<script>
+(() => {
+  const form = document.getElementById("convert-form");
+  const fileInput = document.getElementById("convert-files");
+  const fileLabel = document.getElementById("convert-file-label");
+  const fileListEl = document.getElementById("convert-file-list");
+  const qualitySelect = document.getElementById("convert-quality");
+  const passcodeInput = document.getElementById("convert-passcode");
+  const submitBtn = document.getElementById("convert-submit");
+  const clearBtn = document.getElementById("convert-clear");
+  const progressWrap = document.getElementById("convert-progress-wrap");
+  const statusEl = document.getElementById("convert-status");
+  const errorEl = document.getElementById("convert-error");
+  const resultEl = document.getElementById("convert-result");
+
+  function fmtBytes(bytes) {
+    const units = ["B", "KB", "MB", "GB"];
+    let v = bytes, i = 0;
+    while (v >= 1024 && i < units.length - 1) { v /= 1024; i++; }
+    return `${i === 0 ? v : v.toFixed(1)} ${units[i]}`;
+  }
+
+  function renderSelectedFiles() {
+    const files = Array.from(fileInput.files || []);
+    fileListEl.innerHTML = "";
+    if (!files.length) {
+      fileLabel.textContent = "Choose HEIC / HEIF files (multiple allowed)";
+      fileListEl.hidden = true;
+      clearBtn.hidden = true;
+      return;
+    }
+    const totalBytes = files.reduce((sum, f) => sum + f.size, 0);
+    fileLabel.textContent = `${files.length} file${files.length === 1 ? "" : "s"} selected (${fmtBytes(totalBytes)})`;
+    files.forEach((f) => {
+      const li = document.createElement("li");
+      li.textContent = `${f.name} (${fmtBytes(f.size)})`;
+      fileListEl.appendChild(li);
+    });
+    fileListEl.hidden = false;
+    clearBtn.hidden = false;
+  }
+
+  fileInput?.addEventListener("change", () => {
+    errorEl.hidden = true;
+    resultEl.hidden = true;
+    renderSelectedFiles();
+  });
+
+  clearBtn?.addEventListener("click", () => {
+    fileInput.value = "";
+    errorEl.hidden = true;
+    resultEl.hidden = true;
+    renderSelectedFiles();
+  });
+
+  form?.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const files = Array.from(fileInput.files || []);
+    if (!files.length) return;
+
+    errorEl.hidden = true;
+    resultEl.hidden = true;
+    progressWrap.hidden = false;
+    statusEl.textContent = `Converting ${files.length} file${files.length === 1 ? "" : "s"} to JPEG and zipping...`;
+    submitBtn.disabled = true;
+
+    const fd = new FormData();
+    files.forEach((f) => fd.append("files", f));
+    fd.append("quality", qualitySelect.value);
+    if (passcodeInput) fd.append("passcode", passcodeInput.value);
+
+    try {
+      const resp = await fetch("/api/convert/heic-to-jpg", {
+        method: "POST",
+        body: fd,
+      });
+      if (!resp.ok) {
+        let msg = "Conversion failed.";
+        try {
+          const errData = await resp.json();
+          if (errData.detail) msg = errData.detail;
+        } catch {}
+        throw new Error(msg);
+      }
+
+      const converted = resp.headers.get("X-Converted-Count") || String(files.length);
+      const skipped = Number(resp.headers.get("X-Skipped-Count") || "0");
+      const blob = await resp.blob();
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = "converted-jpegs.zip";
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 5000);
+
+      const skippedNote = skipped ? ` (${skipped} skipped)` : "";
+      resultEl.textContent = `Converted ${converted} file${converted === "1" ? "" : "s"} to JPEG${skippedNote} — downloaded converted-jpegs.zip!`;
+      resultEl.hidden = false;
+    } catch (err) {
+      errorEl.textContent = err.message || "Could not convert files.";
+      errorEl.hidden = false;
+    } finally {
+      progressWrap.hidden = true;
+      submitBtn.disabled = false;
+    }
+  });
+})();
+</script>
+{% endblock %}

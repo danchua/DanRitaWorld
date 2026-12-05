@@ -1,0 +1,1044 @@
+{% extends "base.html" %}
+{% block title %}Admin · DanRitaWorld{% endblock %}
+{% block content %}
+<section class="card admin-card">
+  <div class="admin-header">
+    <div>
+      <p class="eyebrow">Control Center</p>
+      <h1>Admin</h1>
+      <p class="muted">Signed in as <strong>{{ user.email }}</strong> · Member since {{ user.created_at.strftime('%B %d, %Y') }}</p>
+    </div>
+    <span class="badge">Admin</span>
+  </div>
+
+  {% if error %}<p class="error">{{ error }}</p>{% endif %}
+  {% if notice %}<p class="notice">{{ notice }}</p>{% endif %}
+
+  <div class="stats-grid">
+    <div class="stat-tile">
+      <span class="stat-label">Albums</span>
+      <span class="stat-value">{{ albums | length }}</span>
+    </div>
+    <div class="stat-tile">
+      <span class="stat-label">Notes</span>
+      <span class="stat-value">{{ notes | length }}</span>
+    </div>
+    <div class="stat-tile">
+      <span class="stat-label">Contacts</span>
+      <span class="stat-value">{{ contacts | length }}</span>
+    </div>
+    <div class="stat-tile">
+      <span class="stat-label">Comments</span>
+      <span class="stat-value">{{ comments | length }}</span>
+    </div>
+    <div class="stat-tile">
+      <span class="stat-label">Slides</span>
+      <span class="stat-value">{{ slides | length }}</span>
+    </div>
+    <div class="stat-tile">
+      <span class="stat-label">Registered Users</span>
+      <span class="stat-value">{{ users | length }}</span>
+    </div>
+    <div class="stat-tile">
+      <span class="stat-label">Active Session</span>
+      <span class="stat-value stat-ok">Authenticated</span>
+    </div>
+  </div>
+
+  <div class="admin-section" id="slides">
+    <div class="comments-header" style="margin-bottom:.75rem;flex-wrap:wrap;gap:.65rem;">
+      <h2 style="margin-bottom:0;">Slide Show ({{ slides | length }})</h2>
+      <div class="drop-actions">
+        {% if slides %}
+        <form method="post" action="/admin/slides/duration" class="inline" style="display:inline-flex;align-items:center;gap:.4rem;">
+          <input type="number" name="duration_seconds" value="{{ slides[0].duration_seconds }}" min="1" max="300" aria-label="Seconds for all slides" style="width:76px;padding:.35rem .55rem;font-size:.85rem;">
+          <button type="submit" class="btn btn-ghost btn-sm" title="Apply this duration to every slide">Set All (sec)</button>
+        </form>
+        {% endif %}
+        <a href="/slideshow" class="btn btn-ghost btn-sm" id="admin-launch-slideshow">▶ Open Slide Show</a>
+      </div>
+    </div>
+
+    <form method="post" action="/admin/slides" class="album-form" id="slide-form">
+      <div class="form-row">
+        <label>
+          Slide Title
+          <input type="text" name="title" id="slide-title" placeholder="e.g. Welcome to DanRitaWorld" maxlength="200" required>
+        </label>
+        <label>
+          Sequence #
+          <input type="number" name="position" id="slide-position" value="{{ (slides | length) + 1 }}" min="1" max="{{ (slides | length) + 1 }}">
+        </label>
+        <label>
+          Duration (seconds)
+          <input type="number" name="duration_seconds" id="slide-duration" value="8" min="1" max="300">
+        </label>
+        <label>
+          Background Theme
+          <select name="bg_color" id="slide-bg">
+            <option value="#0f1021" selected>Midnight Dark</option>
+            <option value="#0b1e38">Deep Navy</option>
+            <option value="#1e1030">Royal Plum</option>
+            <option value="#0d261f">Deep Forest</option>
+            <option value="#1c1917">Warm Charcoal</option>
+            <option value="#f8fafc">Clean Light</option>
+          </select>
+        </label>
+      </div>
+
+      <div class="note-toolbar" role="toolbar" aria-label="Slide content formatting">
+        <select id="slide-font-family" class="slide-toolbar-select" aria-label="Font name" title="Font name">
+          <option value="">Font...</option>
+          <option value="Inter">Inter</option>
+          <option value="Arial">Arial</option>
+          <option value="Verdana">Verdana</option>
+          <option value="Georgia">Georgia</option>
+          <option value="Times New Roman">Times New Roman</option>
+          <option value="Merriweather">Merriweather</option>
+          <option value="Playfair Display">Playfair Display</option>
+          <option value="Courier New">Courier New</option>
+        </select>
+        <select id="slide-font-size" class="slide-toolbar-select" aria-label="Font size" title="Font size">
+          <option value="">Size...</option>
+          <option value="18px">18px (Small)</option>
+          <option value="24px">24px (Normal)</option>
+          <option value="32px">32px (Medium)</option>
+          <option value="44px">44px (Large)</option>
+          <option value="60px">60px (XL)</option>
+          <option value="80px">80px (Huge)</option>
+        </select>
+        <button type="button" class="btn btn-ghost btn-sm" data-slide-cmd="bold" title="Bold"><strong>B</strong></button>
+        <button type="button" class="btn btn-ghost btn-sm" data-slide-cmd="italic" title="Italic"><em>I</em></button>
+        <button type="button" class="btn btn-ghost btn-sm" data-slide-cmd="formatBlock" data-slide-arg="h2" title="Heading">H2</button>
+        <button type="button" class="btn btn-ghost btn-sm" data-slide-cmd="insertUnorderedList" title="Bullet list">• List</button>
+        <button type="button" class="btn btn-ghost btn-sm" data-slide-cmd="justifyLeft" title="Align left">Left</button>
+        <button type="button" class="btn btn-ghost btn-sm" data-slide-cmd="justifyCenter" title="Align center">Center</button>
+        <button type="button" class="btn btn-ghost btn-sm" data-slide-cmd="justifyRight" title="Align right">Right</button>
+        <button type="button" class="btn btn-ghost btn-sm" id="slide-insert-img-btn">🖼️ Insert Picture / Graphic</button>
+        <input type="file" id="slide-image-picker" accept="image/*,.svg" hidden>
+        <span class="muted note-paste-hint" id="slide-upload-status">Tip: Paste images/graphics with Ctrl+V or drag &amp; drop</span>
+      </div>
+
+      <div
+        id="slide-editor"
+        class="note-editor"
+        contenteditable="true"
+        role="textbox"
+        aria-multiline="true"
+        data-placeholder="Add slide text, bullet points, pictures, or graphics (Ctrl+V or Insert Picture)..."
+      ></div>
+      <input type="hidden" name="content_html" id="slide-content-input">
+
+      <div class="drop-actions">
+        <button type="submit" class="btn btn-primary" id="slide-submit">Add Slide</button>
+        <button type="button" class="btn btn-ghost" id="slide-cancel-edit" hidden>Cancel Edit</button>
+      </div>
+    </form>
+
+    {% if slides %}
+    <div class="notes-grid">
+      {% for s in slides %}
+      <article class="note-card slide-admin-card" id="slide-card-{{ s.id }}">
+        <div class="note-card-header">
+          <div class="slide-admin-meta">
+            <span class="badge slide-seq-badge">#{{ s.position }}</span>
+            <span class="slide-bg-dot" style="background: {{ s.bg_color }};" title="Background {{ s.bg_color }}"></span>
+            <div>
+              <h3 class="note-card-title">{{ s.title }}</h3>
+              <span class="muted note-card-date">{{ s.duration_seconds }}s · Updated {{ s.updated_at.strftime('%Y-%m-%d %H:%M UTC') }}</span>
+            </div>
+          </div>
+          <div class="note-card-actions">
+            <form method="post" action="/admin/slides/{{ s.id }}/move" class="inline">
+              <input type="hidden" name="direction" value="up">
+              <button type="submit" class="btn btn-ghost btn-sm" title="Move up" {% if loop.first %}disabled{% endif %}>↑</button>
+            </form>
+            <form method="post" action="/admin/slides/{{ s.id }}/move" class="inline">
+              <input type="hidden" name="direction" value="down">
+              <button type="submit" class="btn btn-ghost btn-sm" title="Move down" {% if loop.last %}disabled{% endif %}>↓</button>
+            </form>
+            <button
+              type="button"
+              class="btn btn-ghost btn-sm slide-edit-btn"
+              data-id="{{ s.id }}"
+              data-title="{{ s.title }}"
+              data-position="{{ s.position }}"
+              data-duration="{{ s.duration_seconds }}"
+              data-bg="{{ s.bg_color }}"
+            >Edit</button>
+            <form method="post" action="/admin/slides/{{ s.id }}/delete" class="inline" onsubmit="return confirm('Delete slide #{{ s.position }} ({{ s.title }})?');">
+              <button type="submit" class="btn btn-danger-ghost btn-sm">Delete</button>
+            </form>
+          </div>
+        </div>
+        {% if s.content_html %}
+        <div class="note-card-body slide-preview-body" id="slide-body-{{ s.id }}">{{ s.content_html | safe }}</div>
+        {% else %}
+        <div class="note-card-body slide-preview-body" id="slide-body-{{ s.id }}" hidden></div>
+        {% endif %}
+      </article>
+      {% endfor %}
+    </div>
+    {% else %}
+      <p class="muted" style="margin-top:.75rem;">No slides yet. Create your first slide above to start a full-screen slide show.</p>
+    {% endif %}
+  </div>
+
+  <div class="admin-section" id="notes">
+    <h2>Notes ({{ notes | length }})</h2>
+    <form method="post" action="/admin/notes" class="album-form" id="note-form">
+      <label>
+        Title
+        <input type="text" name="title" id="note-title" placeholder="Note title (e.g. Trip checklist)" maxlength="200">
+      </label>
+      <div class="note-toolbar" role="toolbar" aria-label="Note formatting">
+        <button type="button" class="btn btn-ghost btn-sm" data-cmd="bold" title="Bold"><strong>B</strong></button>
+        <button type="button" class="btn btn-ghost btn-sm" data-cmd="italic" title="Italic"><em>I</em></button>
+        <button type="button" class="btn btn-ghost btn-sm" data-cmd="insertUnorderedList" title="Bullet list">• List</button>
+        <button type="button" class="btn btn-ghost btn-sm" id="note-insert-img-btn">🖼️ Insert Picture</button>
+        <input type="file" id="note-image-picker" accept="image/*" hidden>
+        <span class="muted note-paste-hint" id="note-upload-status">Tip: Paste screenshots directly with Ctrl+V</span>
+      </div>
+      <div
+        id="note-editor"
+        class="note-editor"
+        contenteditable="true"
+        role="textbox"
+        aria-multiline="true"
+        data-placeholder="Write your note here or paste a picture (Ctrl+V)..."
+      ></div>
+      <input type="hidden" name="content_html" id="note-content-input">
+      <div class="drop-actions">
+        <button type="submit" class="btn btn-primary" id="note-submit">Save Note</button>
+        <button type="button" class="btn btn-ghost" id="note-cancel-edit" hidden>Cancel Edit</button>
+      </div>
+    </form>
+
+    {% if notes %}
+    <div class="notes-grid">
+      {% for note in notes %}
+      <article class="note-card" id="note-card-{{ note.id }}">
+        <div class="note-card-header">
+          <div>
+            <h3 class="note-card-title">{{ note.title }}</h3>
+            <span class="muted note-card-date">Updated {{ note.updated_at.strftime('%Y-%m-%d %H:%M UTC') }}</span>
+          </div>
+          <div class="note-card-actions">
+            <button
+              type="button"
+              class="btn btn-ghost btn-sm note-edit-btn"
+              data-note-id="{{ note.id }}"
+              data-note-title="{{ note.title }}"
+            >Edit</button>
+            <form method="post" action="/admin/notes/{{ note.id }}/delete" class="inline" onsubmit="return confirm('Delete this note?');">
+              <button type="submit" class="btn btn-danger-ghost btn-sm">Delete</button>
+            </form>
+          </div>
+        </div>
+        <div class="note-card-body" id="note-body-{{ note.id }}">{{ note.content_html | safe }}</div>
+      </article>
+      {% endfor %}
+    </div>
+    {% else %}
+      <p class="muted" style="margin-top:.75rem;">No saved notes yet. Write one above or paste a picture to get started.</p>
+    {% endif %}
+  </div>
+
+  <div class="admin-section" id="contacts">
+    <h2>Address / Tel No. Book ({{ contacts | length }})</h2>
+    <form method="post" action="/admin/contacts" class="album-form" id="contact-form">
+      <div class="form-row">
+        <label>
+          Name
+          <input type="text" name="name" id="contact-name" placeholder="e.g. Aunt Maria" maxlength="150" required>
+        </label>
+        <label>
+          Tel No.
+          <input type="tel" name="phone" id="contact-phone" placeholder="e.g. 604-555-0123" maxlength="60">
+        </label>
+        <label>
+          Email <span class="muted">(optional)</span>
+          <input type="email" name="email" id="contact-email" placeholder="name@example.com" maxlength="200">
+        </label>
+      </div>
+      <div class="form-row">
+        <label>
+          Address <span class="muted">(optional)</span>
+          <input type="text" name="address" id="contact-address" placeholder="Street, City, Province/State, Postal Code" maxlength="500">
+        </label>
+        <label>
+          Notes <span class="muted">(optional)</span>
+          <input type="text" name="notes" id="contact-notes" placeholder="e.g. Birthday, relationship" maxlength="300">
+        </label>
+      </div>
+      <div class="drop-actions">
+        <button type="submit" class="btn btn-primary" id="contact-submit">Add Contact</button>
+        <button type="button" class="btn btn-ghost" id="contact-cancel-edit" hidden>Cancel Edit</button>
+      </div>
+    </form>
+
+    {% if contacts %}
+    <div class="contacts-toolbar">
+      <input type="search" id="contact-search" placeholder="Search contacts by name, phone, email, or address..." aria-label="Search contacts">
+    </div>
+    <div class="table-wrap">
+      <table class="data-table" id="contacts-table">
+        <thead>
+          <tr>
+            <th>Name</th>
+            <th>Tel No.</th>
+            <th>Email</th>
+            <th>Address</th>
+            <th>Action</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for c in contacts %}
+          <tr class="contact-row" id="contact-row-{{ c.id }}">
+            <td>
+              <strong>{{ c.name }}</strong>
+              {% if c.notes %}<div class="muted contact-note">{{ c.notes }}</div>{% endif %}
+            </td>
+            <td>
+              {% if c.phone %}<a href="tel:{{ c.phone }}">{{ c.phone }}</a>{% else %}<span class="muted">—</span>{% endif %}
+            </td>
+            <td>
+              {% if c.email %}<a href="mailto:{{ c.email }}">{{ c.email }}</a>{% else %}<span class="muted">—</span>{% endif %}
+            </td>
+            <td class="contact-addr">{{ c.address or '—' }}</td>
+            <td class="contact-actions-cell">
+              <button
+                type="button"
+                class="btn btn-ghost btn-sm contact-edit-btn"
+                data-id="{{ c.id }}"
+                data-name="{{ c.name }}"
+                data-phone="{{ c.phone }}"
+                data-email="{{ c.email }}"
+                data-address="{{ c.address }}"
+                data-notes="{{ c.notes }}"
+              >Edit</button>
+              <form method="post" action="/admin/contacts/{{ c.id }}/delete" class="inline" onsubmit="return confirm('Delete {{ c.name }} from your address book?');">
+                <button type="submit" class="btn btn-danger-ghost btn-sm">Delete</button>
+              </form>
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% else %}
+      <p class="muted" style="margin-top:.75rem;">No contacts saved yet. Add your first entry above.</p>
+    {% endif %}
+  </div>
+
+  <div class="admin-section" id="albums-form-section">
+    <h2 id="album-form-heading">Create Album</h2>
+    <form method="post" action="/admin/albums" class="album-form" id="create-album-form">
+      <input type="hidden" name="next_url" id="album-next-url" value="">
+      <div class="form-row">
+        <label>
+          Album Title
+          <input type="text" name="title" id="album-title" placeholder="e.g. Summer Vacation 2026" maxlength="200" required>
+        </label>
+        <label>
+          Description <span class="muted">(optional)</span>
+          <input type="text" name="description" id="album-description" placeholder="A short note about this album" maxlength="500">
+        </label>
+      </div>
+      <div class="drop-actions">
+        <button type="submit" class="btn btn-primary" id="create-album-submit">Create Album</button>
+        <button type="button" class="btn btn-ghost" id="album-cancel-edit" hidden>Cancel Edit</button>
+      </div>
+    </form>
+  </div>
+
+  <div class="admin-section">
+    <h2>Albums</h2>
+    {% if albums %}
+    <div class="album-grid">
+      {% for album in albums %}
+      <article class="album-tile" id="album-card-{{ album.id }}">
+        <a href="/admin/albums/{{ album.id }}" class="album-link">
+          <div class="album-cover">
+            {% if album.photos %}
+              {% if album.photos[0].is_video %}
+                <video src="/uploads/{{ album.id }}/{{ album.photos[0].filename }}" muted playsinline preload="metadata"></video>
+              {% else %}
+                <img src="/uploads/{{ album.id }}/{{ album.photos[0].filename }}" alt="{{ album.title }}">
+              {% endif %}
+            {% else %}
+              <span class="album-empty">No media yet</span>
+            {% endif %}
+          </div>
+          <div class="album-meta">
+            <strong>{{ album.title }}</strong>
+            {% if album.description %}
+              <span class="muted album-desc">{{ album.description }}</span>
+            {% endif %}
+            <span class="muted album-count">{{ album.photos | length }} item{{ '' if (album.photos | length) == 1 else 's' }} · Open &amp; upload →</span>
+          </div>
+        </a>
+        <div class="album-visibility-form" style="display:flex;justify-content:space-between;align-items:center;gap:.5rem;">
+          <form method="post" action="/admin/albums/{{ album.id }}/visibility" class="inline">
+            <label class="checkbox-label">
+              <input type="checkbox" name="visible" value="true" id="album-visible-{{ album.id }}" {% if album.is_visible %}checked{% endif %} onchange="this.form.submit()">
+              <span>Show on landing page</span>
+            </label>
+          </form>
+          <button
+            type="button"
+            class="btn btn-ghost btn-sm album-edit-btn"
+            data-id="{{ album.id }}"
+            data-title="{{ album.title }}"
+            data-description="{{ album.description }}"
+          >Edit</button>
+        </div>
+      </article>
+      {% endfor %}
+    </div>
+    {% else %}
+      <p class="muted">No albums yet. Create your first album above to start uploading pictures.</p>
+    {% endif %}
+  </div>
+
+  <div class="admin-section" id="comments">
+    <h2>Comments ({{ comments | length }})</h2>
+
+    <form method="post" action="" class="album-form" id="admin-comment-edit-form" hidden>
+      <div class="form-row">
+        <label>
+          Author Name
+          <input type="text" name="name" id="admin-comment-name" maxlength="100" required>
+        </label>
+      </div>
+      <label>
+        Comment
+        <textarea name="body" id="admin-comment-body" rows="3" maxlength="1000" required></textarea>
+      </label>
+      <div class="drop-actions">
+        <button type="submit" class="btn btn-primary">Update Comment</button>
+        <button type="button" class="btn btn-ghost" id="admin-comment-cancel">Cancel Edit</button>
+      </div>
+    </form>
+
+    {% if comments %}
+    <div class="admin-comments-toolbar">
+      <input type="search" id="admin-comment-search" placeholder="Search comments by author, message, or IP..." aria-label="Search comments">
+      <form method="post" action="/admin/comments/bulk-delete" id="comments-bulk-form" class="inline" onsubmit="return confirm('Delete the selected comments?');">
+        <button type="submit" class="btn btn-danger-ghost btn-sm" id="comments-bulk-delete-btn" disabled>Delete Selected (<span id="comments-selected-count">0</span>)</button>
+      </form>
+    </div>
+    <div class="table-wrap">
+      <table class="data-table" id="admin-comments-table">
+        <thead>
+          <tr>
+            <th class="col-check">
+              <input type="checkbox" id="comments-select-all" aria-label="Select all comments">
+            </th>
+            <th>Author</th>
+            <th>Comment</th>
+            <th>Posted</th>
+            <th>Action</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for c in comments %}
+          <tr class="admin-comment-row" id="admin-comment-row-{{ c.id }}">
+            <td class="col-check">
+              <input type="checkbox" name="comment_ids" value="{{ c.id }}" form="comments-bulk-form" class="comment-select-cb" aria-label="Select comment {{ c.id }}">
+            </td>
+            <td>
+              <strong>{{ c.name }}</strong>
+              <div style="margin-top:.2rem;"><span class="comment-ip">{{ c.ip_address }}</span></div>
+            </td>
+            <td class="admin-comment-body-cell">{{ c.body }}</td>
+            <td class="muted" style="white-space:nowrap;">{{ c.created_at.strftime('%Y-%m-%d %H:%M UTC') }}</td>
+            <td class="contact-actions-cell">
+              <button
+                type="button"
+                class="btn btn-ghost btn-sm admin-comment-edit-btn"
+                data-id="{{ c.id }}"
+                data-name="{{ c.name }}"
+                data-body="{{ c.body }}"
+              >Edit</button>
+              <form method="post" action="/admin/comments/{{ c.id }}/delete" class="inline" onsubmit="return confirm('Delete this comment?');">
+                <input type="hidden" name="next_url" value="/admin">
+                <button type="submit" class="btn btn-danger-ghost btn-sm">Delete</button>
+              </form>
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% else %}
+      <p class="muted">No comments posted yet.</p>
+    {% endif %}
+  </div>
+
+  <div class="admin-section">
+    <h2>File Drops ({{ drops | length }})</h2>
+    {% if drops %}
+    <div class="table-wrap">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>File</th>
+            <th>Size</th>
+            <th>Downloads</th>
+            <th>Expires</th>
+            <th>Action</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for d in drops %}
+          <tr>
+            <td><a href="/d/{{ d.token }}">{{ d.original_name }}</a></td>
+            <td class="muted">{{ d.size_label }}</td>
+            <td class="muted">{{ d.downloads }}</td>
+            <td class="muted">{{ d.expires_at.strftime('%Y-%m-%d %H:%M UTC') }}</td>
+            <td>
+              <form method="post" action="/admin/drops/{{ d.id }}/delete" class="inline" onsubmit="return confirm('Delete {{ d.original_name }} from Cloudflare R2?');">
+                <button type="submit" class="btn btn-danger-ghost btn-sm">Delete</button>
+              </form>
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% else %}
+      <p class="muted">No active file drops. <a href="/drop">Open File Drop →</a></p>
+    {% endif %}
+  </div>
+
+  <div class="admin-section">
+    <h2>Change Password</h2>
+    <form method="post" action="/admin/password" class="album-form" id="change-password-form" autocomplete="off" data-form-type="other">
+      <div class="form-row">
+        <label>
+          Current Password
+          <input type="password" name="current_password" id="current-password" autocomplete="new-password" data-lpignore="true" data-1p-ignore data-bwignore required>
+        </label>
+        <label>
+          New Password <span class="muted">(min 8 chars)</span>
+          <input type="password" name="new_password" id="new-password" autocomplete="new-password" data-lpignore="true" data-1p-ignore data-bwignore minlength="8" required>
+        </label>
+        <label>
+          Confirm New Password
+          <input type="password" name="confirm_password" id="confirm-password" autocomplete="new-password" data-lpignore="true" data-1p-ignore data-bwignore minlength="8" required>
+        </label>
+      </div>
+      <div>
+        <button type="submit" class="btn btn-primary" id="change-password-submit">Update Password</button>
+      </div>
+    </form>
+  </div>
+
+  <div class="admin-section">
+    <h2>Users</h2>
+    <div class="table-wrap">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>ID</th>
+            <th>Email</th>
+            <th>Created</th>
+            <th>Action</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for u in users %}
+          <tr>
+            <td>#{{ u.id }}</td>
+            <td>{{ u.email }}</td>
+            <td class="muted">{{ u.created_at.strftime('%Y-%m-%d %H:%M UTC') }}</td>
+            <td>
+              {% if u.id == user.id %}
+                <span class="muted">You</span>
+              {% else %}
+                <form method="post" action="/admin/users/{{ u.id }}/delete" class="inline" onsubmit="return confirm('Delete user {{ u.email }}?');">
+                  <button type="submit" class="btn btn-danger-ghost btn-sm" id="delete-user-{{ u.id }}">Delete</button>
+                </form>
+              {% endif %}
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</section>
+
+<script>
+(() => {
+  const form = document.getElementById("note-form");
+  const titleInput = document.getElementById("note-title");
+  const editor = document.getElementById("note-editor");
+  const hiddenInput = document.getElementById("note-content-input");
+  const submitBtn = document.getElementById("note-submit");
+  const cancelBtn = document.getElementById("note-cancel-edit");
+  const statusEl = document.getElementById("note-upload-status");
+  const imgBtn = document.getElementById("note-insert-img-btn");
+  const imgPicker = document.getElementById("note-image-picker");
+
+  if (!form || !editor) return;
+
+  function insertImageAtCursor(url) {
+    editor.focus();
+    const img = document.createElement("img");
+    img.src = url;
+    img.alt = "Pasted image";
+    img.className = "note-img";
+
+    const sel = window.getSelection();
+    if (sel && sel.rangeCount > 0 && editor.contains(sel.anchorNode)) {
+      const range = sel.getRangeAt(0);
+      range.deleteContents();
+      range.insertNode(img);
+      range.setStartAfter(img);
+      range.collapse(true);
+      sel.removeAllRanges();
+      sel.addRange(range);
+    } else {
+      editor.appendChild(img);
+    }
+  }
+
+  async function uploadImageFile(file) {
+    statusEl.textContent = "Uploading picture...";
+    const fd = new FormData();
+    fd.append("file", file, file.name || "pasted-image.png");
+    try {
+      const resp = await fetch("/admin/notes/upload-image", { method: "POST", body: fd });
+      const data = await resp.json();
+      if (!resp.ok || !data.url) throw new Error(data.detail || "Upload failed");
+      insertImageAtCursor(data.url);
+      statusEl.textContent = "Picture added!";
+      setTimeout(() => { statusEl.textContent = "Tip: Paste screenshots directly with Ctrl+V"; }, 2500);
+    } catch (err) {
+      statusEl.textContent = err.message || "Could not upload picture.";
+    }
+  }
+
+  // Handle Ctrl+V pasting of images (screenshots, copied pictures)
+  editor.addEventListener("paste", (e) => {
+    const items = e.clipboardData?.items;
+    if (!items) return;
+    for (const item of items) {
+      if (item.type && item.type.startsWith("image/")) {
+        e.preventDefault();
+        const file = item.getAsFile();
+        if (file) uploadImageFile(file);
+        return;
+      }
+    }
+  });
+
+  // Handle drag-and-drop of image files onto the editor
+  editor.addEventListener("dragover", (e) => e.preventDefault());
+  editor.addEventListener("drop", (e) => {
+    const files = e.dataTransfer?.files;
+    if (!files || !files.length) return;
+    const imgFile = Array.from(files).find((f) => f.type.startsWith("image/"));
+    if (imgFile) {
+      e.preventDefault();
+      uploadImageFile(imgFile);
+    }
+  });
+
+  // Toolbar formatting buttons
+  document.querySelectorAll(".note-toolbar [data-cmd]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      editor.focus();
+      document.execCommand(btn.dataset.cmd, false, null);
+    });
+  });
+
+  imgBtn?.addEventListener("click", () => imgPicker?.click());
+  imgPicker?.addEventListener("change", () => {
+    const f = imgPicker.files?.[0];
+    if (f) uploadImageFile(f);
+    imgPicker.value = "";
+  });
+
+  // Sync rich editor HTML into hidden input on submit
+  form.addEventListener("submit", (e) => {
+    const html = editor.innerHTML.trim();
+    if (!html || (!editor.textContent.trim() && !editor.querySelector("img"))) {
+      e.preventDefault();
+      statusEl.textContent = "Please write something or paste a picture before saving.";
+      editor.focus();
+      return;
+    }
+    hiddenInput.value = html;
+  });
+
+  // Edit existing saved note
+  document.querySelectorAll(".note-edit-btn").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const id = btn.dataset.noteId;
+      const bodyEl = document.getElementById(`note-body-${id}`);
+      titleInput.value = btn.dataset.noteTitle || "";
+      editor.innerHTML = bodyEl ? bodyEl.innerHTML : "";
+      form.action = `/admin/notes/${id}/update`;
+      submitBtn.textContent = "Update Note";
+      cancelBtn.hidden = false;
+      form.scrollIntoView({ behavior: "smooth", block: "center" });
+      editor.focus();
+    });
+  });
+
+  cancelBtn?.addEventListener("click", () => {
+    form.action = "/admin/notes";
+    titleInput.value = "";
+    editor.innerHTML = "";
+    submitBtn.textContent = "Save Note";
+    cancelBtn.hidden = true;
+  });
+})();
+
+(() => {
+  const form = document.getElementById("contact-form");
+  const nameInput = document.getElementById("contact-name");
+  const phoneInput = document.getElementById("contact-phone");
+  const emailInput = document.getElementById("contact-email");
+  const addressInput = document.getElementById("contact-address");
+  const notesInput = document.getElementById("contact-notes");
+  const submitBtn = document.getElementById("contact-submit");
+  const cancelBtn = document.getElementById("contact-cancel-edit");
+  const searchInput = document.getElementById("contact-search");
+
+  document.querySelectorAll(".contact-edit-btn").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      if (!form) return;
+      nameInput.value = btn.dataset.name || "";
+      phoneInput.value = btn.dataset.phone || "";
+      emailInput.value = btn.dataset.email || "";
+      addressInput.value = btn.dataset.address || "";
+      notesInput.value = btn.dataset.notes || "";
+      form.action = `/admin/contacts/${btn.dataset.id}/update`;
+      submitBtn.textContent = "Update Contact";
+      cancelBtn.hidden = false;
+      form.scrollIntoView({ behavior: "smooth", block: "center" });
+      nameInput.focus();
+    });
+  });
+
+  cancelBtn?.addEventListener("click", () => {
+    if (!form) return;
+    form.action = "/admin/contacts";
+    form.reset();
+    submitBtn.textContent = "Add Contact";
+    cancelBtn.hidden = true;
+  });
+
+  searchInput?.addEventListener("input", () => {
+    const q = searchInput.value.trim().toLowerCase();
+    document.querySelectorAll(".contact-row").forEach((row) => {
+      row.hidden = Boolean(q) && !row.textContent.toLowerCase().includes(q);
+    });
+  });
+})();
+
+(() => {
+  const editForm = document.getElementById("admin-comment-edit-form");
+  const nameInput = document.getElementById("admin-comment-name");
+  const bodyInput = document.getElementById("admin-comment-body");
+  const cancelBtn = document.getElementById("admin-comment-cancel");
+  const searchInput = document.getElementById("admin-comment-search");
+  const selectAllCb = document.getElementById("comments-select-all");
+  const bulkBtn = document.getElementById("comments-bulk-delete-btn");
+  const selectedCountEl = document.getElementById("comments-selected-count");
+
+  document.querySelectorAll(".admin-comment-edit-btn").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      if (!editForm) return;
+      nameInput.value = btn.dataset.name || "";
+      bodyInput.value = btn.dataset.body || "";
+      editForm.action = `/admin/comments/${btn.dataset.id}/update`;
+      editForm.hidden = false;
+      editForm.scrollIntoView({ behavior: "smooth", block: "center" });
+      bodyInput.focus();
+    });
+  });
+
+  cancelBtn?.addEventListener("click", () => {
+    if (!editForm) return;
+    editForm.hidden = true;
+    editForm.action = "";
+    editForm.reset();
+  });
+
+  function syncBulkState() {
+    const boxes = Array.from(document.querySelectorAll(".comment-select-cb"));
+    const checked = boxes.filter((cb) => cb.checked);
+    if (selectedCountEl) selectedCountEl.textContent = String(checked.length);
+    if (bulkBtn) bulkBtn.disabled = checked.length === 0;
+    if (selectAllCb) {
+      const visible = boxes.filter((cb) => !cb.closest("tr")?.hidden);
+      selectAllCb.checked = visible.length > 0 && visible.every((cb) => cb.checked);
+    }
+  }
+
+  document.querySelectorAll(".comment-select-cb").forEach((cb) => {
+    cb.addEventListener("change", syncBulkState);
+  });
+
+  selectAllCb?.addEventListener("change", () => {
+    const check = selectAllCb.checked;
+    document.querySelectorAll(".comment-select-cb").forEach((cb) => {
+      if (!cb.closest("tr")?.hidden) cb.checked = check;
+    });
+    syncBulkState();
+  });
+
+  searchInput?.addEventListener("input", () => {
+    const q = searchInput.value.trim().toLowerCase();
+    document.querySelectorAll(".admin-comment-row").forEach((row) => {
+      const hide = Boolean(q) && !row.textContent.toLowerCase().includes(q);
+      row.hidden = hide;
+      if (hide) {
+        const cb = row.querySelector(".comment-select-cb");
+        if (cb) cb.checked = false;
+      }
+    });
+    syncBulkState();
+  });
+})();
+
+(() => {
+  const form = document.getElementById("create-album-form");
+  const heading = document.getElementById("album-form-heading");
+  const titleInput = document.getElementById("album-title");
+  const descInput = document.getElementById("album-description");
+  const nextUrlInput = document.getElementById("album-next-url");
+  const submitBtn = document.getElementById("create-album-submit");
+  const cancelBtn = document.getElementById("album-cancel-edit");
+
+  document.querySelectorAll(".album-edit-btn").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      if (!form) return;
+      titleInput.value = btn.dataset.title || "";
+      descInput.value = btn.dataset.description || "";
+      nextUrlInput.value = "/admin";
+      form.action = `/admin/albums/${btn.dataset.id}/update`;
+      if (heading) heading.textContent = "Edit Album";
+      submitBtn.textContent = "Update Album";
+      cancelBtn.hidden = false;
+      form.scrollIntoView({ behavior: "smooth", block: "center" });
+      titleInput.focus();
+    });
+  });
+
+  cancelBtn?.addEventListener("click", () => {
+    if (!form) return;
+    form.action = "/admin/albums";
+    form.reset();
+    nextUrlInput.value = "";
+    if (heading) heading.textContent = "Create Album";
+    submitBtn.textContent = "Create Album";
+    cancelBtn.hidden = true;
+  });
+})();
+
+(() => {
+  const form = document.getElementById("slide-form");
+  const titleInput = document.getElementById("slide-title");
+  const posInput = document.getElementById("slide-position");
+  const durInput = document.getElementById("slide-duration");
+  const bgInput = document.getElementById("slide-bg");
+  const editor = document.getElementById("slide-editor");
+  const hiddenInput = document.getElementById("slide-content-input");
+  const submitBtn = document.getElementById("slide-submit");
+  const cancelBtn = document.getElementById("slide-cancel-edit");
+  const statusEl = document.getElementById("slide-upload-status");
+  const imgBtn = document.getElementById("slide-insert-img-btn");
+  const imgPicker = document.getElementById("slide-image-picker");
+  const fontFamilySelect = document.getElementById("slide-font-family");
+  const fontSizeSelect = document.getElementById("slide-font-size");
+  if (!form || !editor) return;
+
+  let savedRange = null;
+
+  function saveEditorSelection() {
+    const sel = window.getSelection();
+    if (sel && sel.rangeCount > 0 && editor.contains(sel.anchorNode)) {
+      savedRange = sel.getRangeAt(0).cloneRange();
+    }
+  }
+
+  ["keyup", "mouseup", "focus"].forEach((evt) => {
+    editor.addEventListener(evt, saveEditorSelection);
+  });
+
+  function stripDescendantStyle(root, prop) {
+    root.querySelectorAll("*").forEach((el) => {
+      if (el.style && el.style[prop]) el.style[prop] = "";
+    });
+  }
+
+  function applyInlineStyle(prop, value) {
+    if (!value) return;
+    editor.focus();
+    const sel = window.getSelection();
+    if (savedRange && editor.contains(savedRange.commonAncestorContainer)) {
+      sel.removeAllRanges();
+      sel.addRange(savedRange);
+    }
+
+    if (sel && sel.rangeCount > 0 && !sel.isCollapsed && editor.contains(sel.anchorNode)) {
+      const range = sel.getRangeAt(0);
+      const span = document.createElement("span");
+      span.style[prop] = value;
+      const frag = range.extractContents();
+      stripDescendantStyle(frag, prop);
+      span.appendChild(frag);
+      range.insertNode(span);
+      const newRange = document.createRange();
+      newRange.selectNodeContents(span);
+      sel.removeAllRanges();
+      sel.addRange(newRange);
+      savedRange = newRange.cloneRange();
+    } else if (editor.innerHTML.trim()) {
+      stripDescendantStyle(editor, prop);
+      const wrapper = document.createElement("div");
+      wrapper.style[prop] = value;
+      wrapper.innerHTML = editor.innerHTML;
+      editor.innerHTML = "";
+      editor.appendChild(wrapper);
+    } else {
+      const span = document.createElement("span");
+      span.style[prop] = value;
+      span.innerHTML = "\u200B";
+      editor.appendChild(span);
+      const range = document.createRange();
+      range.setStart(span.firstChild, 1);
+      range.collapse(true);
+      sel.removeAllRanges();
+      sel.addRange(range);
+      savedRange = range.cloneRange();
+    }
+  }
+
+  fontFamilySelect?.addEventListener("change", () => {
+    applyInlineStyle("fontFamily", fontFamilySelect.value);
+    fontFamilySelect.value = "";
+  });
+
+  fontSizeSelect?.addEventListener("change", () => {
+    applyInlineStyle("fontSize", fontSizeSelect.value);
+    fontSizeSelect.value = "";
+  });
+
+  const defaultPos = posInput ? posInput.value : "1";
+
+  function insertSlideImage(url) {
+    editor.focus();
+    const img = document.createElement("img");
+    img.src = url;
+    img.alt = "Slide graphic";
+    img.className = "slide-graphic";
+
+    const sel = window.getSelection();
+    if (sel && sel.rangeCount > 0 && editor.contains(sel.anchorNode)) {
+      const range = sel.getRangeAt(0);
+      range.deleteContents();
+      range.insertNode(img);
+      range.setStartAfter(img);
+      range.collapse(true);
+      sel.removeAllRanges();
+      sel.addRange(range);
+    } else {
+      editor.appendChild(img);
+    }
+  }
+
+  async function uploadSlideFile(file) {
+    statusEl.textContent = "Uploading graphic...";
+    const fd = new FormData();
+    fd.append("file", file, file.name || "slide-graphic.png");
+    try {
+      const resp = await fetch("/admin/slides/upload-image", { method: "POST", body: fd });
+      const data = await resp.json();
+      if (!resp.ok || !data.url) throw new Error(data.detail || "Upload failed");
+      insertSlideImage(data.url);
+      statusEl.textContent = "Graphic inserted!";
+      setTimeout(() => { statusEl.textContent = "Tip: Paste images/graphics with Ctrl+V or drag & drop"; }, 2500);
+    } catch (err) {
+      statusEl.textContent = err.message || "Could not upload graphic.";
+    }
+  }
+
+  editor.addEventListener("paste", (e) => {
+    const items = e.clipboardData?.items;
+    if (!items) return;
+    for (const item of items) {
+      if (item.type && item.type.startsWith("image/")) {
+        e.preventDefault();
+        const file = item.getAsFile();
+        if (file) uploadSlideFile(file);
+        return;
+      }
+    }
+  });
+
+  editor.addEventListener("dragover", (e) => e.preventDefault());
+  editor.addEventListener("drop", (e) => {
+    const files = e.dataTransfer?.files;
+    if (!files || !files.length) return;
+    const imgFile = Array.from(files).find((f) => f.type.startsWith("image/") || f.name.toLowerCase().endsWith(".svg"));
+    if (imgFile) {
+      e.preventDefault();
+      uploadSlideFile(imgFile);
+    }
+  });
+
+  document.querySelectorAll("[data-slide-cmd]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      editor.focus();
+      document.execCommand(btn.dataset.slideCmd, false, btn.dataset.slideArg || null);
+    });
+  });
+
+  imgBtn?.addEventListener("click", () => imgPicker?.click());
+  imgPicker?.addEventListener("change", () => {
+    const f = imgPicker.files?.[0];
+    if (f) uploadSlideFile(f);
+    imgPicker.value = "";
+  });
+
+  form.addEventListener("submit", () => {
+    hiddenInput.value = editor.innerHTML.trim();
+  });
+
+  document.querySelectorAll(".slide-edit-btn").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const id = btn.dataset.id;
+      const bodyEl = document.getElementById(`slide-body-${id}`);
+      titleInput.value = btn.dataset.title || "";
+      if (posInput) posInput.value = btn.dataset.position || "1";
+      if (durInput) durInput.value = btn.dataset.duration || "8";
+      if (bgInput) bgInput.value = btn.dataset.bg || "#0f1021";
+      editor.innerHTML = bodyEl ? bodyEl.innerHTML : "";
+      form.action = `/admin/slides/${id}/update`;
+      submitBtn.textContent = "Update Slide";
+      cancelBtn.hidden = false;
+      form.scrollIntoView({ behavior: "smooth", block: "center" });
+      titleInput.focus();
+    });
+  });
+
+  cancelBtn?.addEventListener("click", () => {
+    form.action = "/admin/slides";
+    titleInput.value = "";
+    if (posInput) posInput.value = defaultPos;
+    if (durInput) durInput.value = "8";
+    if (bgInput) bgInput.value = "#0f1021";
+    editor.innerHTML = "";
+    submitBtn.textContent = "Add Slide";
+    cancelBtn.hidden = true;
+  });
+})();
+</script>
+{% endblock %}

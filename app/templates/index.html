@@ -1,16 +1,366 @@
 {% extends "base.html" %}
 {% block content %}
-<section class="hero">
+<section class="hero hero-compact">
   <p class="eyebrow">Welcome to</p>
-  <h1>Dan<span class="grad">Rita</span>World</h1>
-  <p class="lead">Our little corner of the internet. Under construction — great things coming soon.</p>
+  <h1>Dan<span class="grad">Rita</span><span class="world-wrap"><svg class="world-globe" viewBox="0 0 120 120" fill="none" aria-hidden="true">
+    <defs>
+      <radialGradient id="globe-fill" cx="38%" cy="35%" r="65%">
+        <stop offset="0%" stop-color="hsl(195 90% 65%)" stop-opacity="0.45"/>
+        <stop offset="55%" stop-color="hsl(265 85% 66%)" stop-opacity="0.22"/>
+        <stop offset="100%" stop-color="hsl(330 85% 62%)" stop-opacity="0.06"/>
+      </radialGradient>
+      <linearGradient id="globe-stroke" x1="0%" y1="0%" x2="100%" y2="100%">
+        <stop offset="0%" stop-color="hsl(195 90% 62%)"/>
+        <stop offset="50%" stop-color="hsl(265 85% 68%)"/>
+        <stop offset="100%" stop-color="hsl(330 85% 64%)"/>
+      </linearGradient>
+    </defs>
+    <circle cx="60" cy="60" r="52" fill="url(#globe-fill)" stroke="url(#globe-stroke)" stroke-width="2.2"/>
+    <ellipse cx="60" cy="60" rx="22" ry="52" stroke="url(#globe-stroke)" stroke-width="1.5" stroke-opacity="0.75"/>
+    <ellipse cx="60" cy="60" rx="40" ry="52" stroke="url(#globe-stroke)" stroke-width="1.3" stroke-opacity="0.5"/>
+    <line x1="60" y1="8" x2="60" y2="112" stroke="url(#globe-stroke)" stroke-width="1.4" stroke-opacity="0.6"/>
+    <line x1="8" y1="60" x2="112" y2="60" stroke="url(#globe-stroke)" stroke-width="1.6" stroke-opacity="0.75"/>
+    <path d="M15 36 Q60 48 105 36" stroke="url(#globe-stroke)" stroke-width="1.4" stroke-opacity="0.65"/>
+    <path d="M15 84 Q60 72 105 84" stroke="url(#globe-stroke)" stroke-width="1.4" stroke-opacity="0.65"/>
+  </svg><span class="world-text">World</span></span></h1>
+  <p class="lead">Our little corner of the internet.</p>
+  <p class="greeting-weather" id="greeting-weather" aria-live="polite"></p>
+  {% if user %}
   <div class="actions">
-    {% if user %}
-      <a href="/dashboard" class="btn btn-primary" id="hero-dashboard">Go to dashboard</a>
-    {% else %}
-      <a href="/register" class="btn btn-primary" id="hero-register">Get started</a>
-      <a href="/login" class="btn btn-ghost" id="hero-login">Log in</a>
-    {% endif %}
+    <a href="/admin" class="btn btn-primary" id="hero-admin">Go to Admin</a>
   </div>
+  {% endif %}
 </section>
+
+{% if albums %}
+{% set featured_album = albums[0] %}
+{% set remaining_albums = albums[1:] %}
+<section class="featured-album-section" aria-label="Featured Photo Album">
+  <article class="featured-album-item" id="landing-album-{{ featured_album.id }}">
+    <div class="featured-album-header">
+      <h2 class="album-showcase-title featured-album-title">{{ featured_album.title }}</h2>
+      {% if featured_album.description %}
+      <p class="muted featured-album-desc">{{ featured_album.description }}</p>
+      {% endif %}
+    </div>
+    <div class="album-slide-tile featured-album-tile" data-interval="5000">
+      {% if featured_album.photos %}
+        {% for photo in featured_album.photos %}
+          {% if photo.is_video %}
+            <video
+              src="/uploads/{{ featured_album.id }}/{{ photo.filename }}"
+              class="slide-img slide-video{% if loop.first %} is-active{% endif %}"
+              muted
+              playsinline
+              preload="metadata"
+              {% if featured_album.photos | length == 1 %}autoplay loop{% endif %}
+            ></video>
+          {% else %}
+            <img
+              src="/uploads/{{ featured_album.id }}/{{ photo.filename }}"
+              alt="{{ photo.caption or featured_album.title }}"
+              class="slide-img{% if loop.first %} is-active{% endif %}"
+            >
+          {% endif %}
+        {% endfor %}
+        <button type="button" class="video-mute-btn" hidden aria-label="Toggle sound" title="Toggle sound">🔇</button>
+        {% if featured_album.photos | length > 1 %}
+        <div class="slide-dots" aria-hidden="true">
+          {% for photo in featured_album.photos %}
+            <span class="slide-dot{% if loop.first %} is-active{% endif %}"></span>
+          {% endfor %}
+        </div>
+        {% endif %}
+      {% else %}
+        <div class="album-slide-empty">No photos yet</div>
+      {% endif %}
+    </div>
+  </article>
+</section>
+{% else %}
+{% set remaining_albums = [] %}
+{% endif %}
+
+<div class="landing-grid{% if albums and not remaining_albums %} landing-grid-solo{% endif %}">
+  {% if remaining_albums %}
+  <section class="albums-showcase" aria-label="More Photo Albums">
+    <div class="albums-showcase-grid">
+      {% for album in remaining_albums %}
+      <article class="album-showcase-item" id="landing-album-{{ album.id }}">
+        <h2 class="album-showcase-title">{{ album.title }}</h2>
+        <div class="album-slide-tile" data-interval="5000">
+          {% if album.photos %}
+            {% for photo in album.photos %}
+              {% if photo.is_video %}
+                <video
+                  src="/uploads/{{ album.id }}/{{ photo.filename }}"
+                  class="slide-img slide-video{% if loop.first %} is-active{% endif %}"
+                  muted
+                  playsinline
+                  preload="metadata"
+                  {% if album.photos | length == 1 %}autoplay loop{% endif %}
+                ></video>
+              {% else %}
+                <img
+                  src="/uploads/{{ album.id }}/{{ photo.filename }}"
+                  alt="{{ photo.caption or album.title }}"
+                  class="slide-img{% if loop.first %} is-active{% endif %}"
+                >
+              {% endif %}
+            {% endfor %}
+            <button type="button" class="video-mute-btn" hidden aria-label="Toggle sound" title="Toggle sound">🔇</button>
+            {% if album.photos | length > 1 %}
+            <div class="slide-dots" aria-hidden="true">
+              {% for photo in album.photos %}
+                <span class="slide-dot{% if loop.first %} is-active{% endif %}"></span>
+              {% endfor %}
+            </div>
+            {% endif %}
+          {% else %}
+            <div class="album-slide-empty">No photos yet</div>
+          {% endif %}
+        </div>
+      </article>
+      {% endfor %}
+    </div>
+  </section>
+  {% elif not albums %}
+  <section class="albums-showcase" aria-label="Photo Albums">
+    <div class="card empty-albums">
+      <p class="muted">No photo albums yet.</p>
+    </div>
+  </section>
+  {% endif %}
+
+  <div class="landing-sidebar">
+    <aside class="card comments-panel" id="comments" aria-label="Comments">
+      <div class="comments-header">
+        <h2>Comments</h2>
+        <span class="badge">{{ comments | length }}</span>
+      </div>
+
+      {% if comment_error %}<p class="error">{{ comment_error }}</p>{% endif %}
+
+      <form method="post" action="/comments" class="comment-form" id="comment-form">
+        <input type="text" name="website" tabindex="-1" autocomplete="off" class="hp-field" aria-hidden="true">
+        <label>
+          Name
+          <input type="text" name="name" id="comment-name" placeholder="Your name" maxlength="100" required>
+        </label>
+        <label>
+          Comment
+          <textarea name="body" id="comment-body" rows="3" placeholder="Leave a message..." maxlength="1000" required></textarea>
+        </label>
+        {% if captcha %}
+        <div class="captcha-wrap">
+          <div class="{{ captcha.widget_class }}" data-sitekey="{{ captcha.site_key }}" data-theme="dark"></div>
+        </div>
+        {% endif %}
+        <button type="submit" class="btn btn-primary full" id="comment-submit">Post Comment</button>
+      </form>
+
+      <div class="comments-list">
+        {% if comments %}
+          {% for c in comments %}
+          <article class="comment-item" id="comment-{{ c.id }}">
+            <div class="comment-top">
+              <div class="comment-author">
+                <strong>{{ c.name }}</strong>
+                {% if user %}<span class="comment-ip">{{ c.ip_address }}</span>{% endif %}
+              </div>
+              {% if user %}
+              <form method="post" action="/admin/comments/{{ c.id }}/delete">
+                <button type="submit" class="btn-icon" title="Delete comment" aria-label="Delete comment">✕</button>
+              </form>
+              {% endif %}
+            </div>
+            <p class="comment-body">{{ c.body }}</p>
+            <span class="muted comment-time">{{ c.created_at.strftime('%Y-%m-%d %H:%M UTC') }}</span>
+          </article>
+          {% endfor %}
+        {% else %}
+          <p class="muted">No comments yet. Be the first to say hi!</p>
+        {% endif %}
+      </div>
+    </aside>
+
+    <aside class="card visitors-panel" id="visitors" aria-label="Visitors">
+      <div class="comments-header">
+        <h2>Visitors</h2>
+        <span class="badge" id="visitor-count">{{ total_visitors }}</span>
+      </div>
+      <div class="visitors-list">
+        {% if visitors %}
+          {% for v in visitors %}
+          <div class="visitor-item" id="visitor-{{ v.id }}">
+            <div class="visitor-top">
+              <span class="visitor-country">{{ v.flag }} {{ v.country }}</span>
+              {% if user %}<span class="comment-ip">{{ v.ip_address }}</span>{% endif %}
+            </div>
+            <div class="visitor-bottom">
+              <span class="muted visitor-location">{{ v.city_region or '' }}</span>
+              <span class="muted visitor-time">{{ v.last_seen.strftime('%Y-%m-%d %H:%M UTC') }}</span>
+            </div>
+          </div>
+          {% endfor %}
+        {% else %}
+          <p class="muted">No visitors recorded yet.</p>
+        {% endif %}
+      </div>
+    </aside>
+
+    <aside class="card contact-panel" id="contact" aria-label="Contact">
+      <h2>Questions?</h2>
+      <p class="muted">Have a question or just want to say hello? Drop us a note anytime.</p>
+      <div class="contact-email-wrap" id="contact-email-wrap">
+        <button type="button" class="btn btn-ghost btn-sm" id="contact-reveal-btn" data-u="YWRtaW4=" data-d="ZGFucml0YXdvcmxkLmNh">Show email address</button>
+        <noscript><span class="muted">admin [at] danritaworld [dot] ca</span></noscript>
+      </div>
+    </aside>
+  </div>
+</div>
+
+<script>
+  (() => {
+    const el = document.getElementById("greeting-weather");
+    if (!el) return;
+    const hour = new Date().getHours();
+    const greeting =
+      hour >= 5 && hour < 12
+        ? "Good morning"
+        : hour >= 12 && hour < 17
+        ? "Good afternoon"
+        : "Good evening";
+    el.textContent = `${greeting}!`;
+
+    fetch("/api/weather")
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => {
+        if (!data || !data.ok || !data.phrase) return;
+        const details = [];
+        if (typeof data.temp_c === "number") details.push(`${data.temp_c}°C`);
+        if (data.city) details.push(`in ${data.city}`);
+        const suffix = details.length ? ` (${details.join(" ")})` : "";
+        el.textContent = `${data.icon} ${greeting}, ${data.phrase}${suffix}.`;
+      })
+      .catch(() => {});
+  })();
+
+  (() => {
+    const btn = document.getElementById("contact-reveal-btn");
+    const wrap = document.getElementById("contact-email-wrap");
+    if (!btn || !wrap) return;
+    btn.addEventListener("click", () => {
+      const addr = `${atob(btn.dataset.u || "")}\x40${atob(btn.dataset.d || "")}`;
+      const link = document.createElement("a");
+      link.href = `mailto:${addr}`;
+      link.textContent = addr;
+
+      const copyBtn = document.createElement("button");
+      copyBtn.type = "button";
+      copyBtn.className = "btn btn-ghost btn-sm";
+      copyBtn.textContent = "Copy";
+      copyBtn.addEventListener("click", async () => {
+        try {
+          await navigator.clipboard.writeText(addr);
+          copyBtn.textContent = "Copied!";
+          setTimeout(() => { copyBtn.textContent = "Copy"; }, 1500);
+        } catch {}
+      });
+
+      wrap.innerHTML = "";
+      wrap.append(link, copyBtn);
+    });
+  })();
+
+</script>
+
+{% if albums %}
+<script>
+  document.querySelectorAll(".album-slide-tile").forEach((tile) => {
+    const slides = Array.from(tile.querySelectorAll(".slide-img"));
+    if (!slides.length) return;
+    const dots = tile.querySelectorAll(".slide-dot");
+    const muteBtn = tile.querySelector(".video-mute-btn");
+    const interval = Number(tile.dataset.interval) || 5000;
+    let current = 0;
+    let timer = null;
+    let isMuted = true;
+
+    function syncMuteBtn(slide) {
+      if (!muteBtn) return;
+      if (slide && slide.tagName === "VIDEO") {
+        slide.muted = isMuted;
+        muteBtn.textContent = isMuted ? "🔇" : "🔊";
+        muteBtn.hidden = false;
+      } else {
+        muteBtn.hidden = true;
+      }
+    }
+
+    muteBtn?.addEventListener("click", () => {
+      isMuted = !isMuted;
+      const active = slides[current];
+      if (active && active.tagName === "VIDEO") {
+        active.muted = isMuted;
+      }
+      muteBtn.textContent = isMuted ? "🔇" : "🔊";
+    });
+
+    function clearAdvance() {
+      if (timer) {
+        clearTimeout(timer);
+        timer = null;
+      }
+    }
+
+    function advance() {
+      clearAdvance();
+      const prev = slides[current];
+      if (prev.tagName === "VIDEO") {
+        prev.pause();
+        prev.onended = null;
+      }
+      prev.classList.remove("is-active");
+      if (dots[current]) dots[current].classList.remove("is-active");
+
+      current = (current + 1) % slides.length;
+      activateCurrent();
+    }
+
+    function activateCurrent() {
+      clearAdvance();
+      const slide = slides[current];
+      slide.classList.add("is-active");
+      if (dots[current]) dots[current].classList.add("is-active");
+      syncMuteBtn(slide);
+
+      if (slide.tagName === "VIDEO") {
+        slide.muted = isMuted;
+        if (slides.length === 1) {
+          slide.loop = true;
+          slide.play().catch(() => {});
+          return;
+        }
+        try { slide.currentTime = 0; } catch {}
+        slide.onended = () => advance();
+        const playPromise = slide.play();
+        if (playPromise && typeof playPromise.catch === "function") {
+          playPromise.catch(() => {
+            // If autoplay is blocked, fall back to advancing after normal interval
+            timer = setTimeout(advance, interval);
+          });
+        }
+      } else if (slides.length > 1) {
+        timer = setTimeout(advance, interval);
+      }
+    }
+
+    activateCurrent();
+  });
+</script>
+{% endif %}
+{% if captcha %}
+<script src="{{ captcha.script_url }}" async defer></script>
+{% endif %}
 {% endblock %}

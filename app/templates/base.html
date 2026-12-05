@@ -7,22 +7,28 @@
   <meta name="description" content="{% block description %}DanRitaWorld – Dan & Rita's corner of the internet.{% endblock %}">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="{{ url_for('static', path='css/style.css') }}">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;800&family=Merriweather:wght@400;700&family=Playfair+Display:wght@600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="{{ url_for('static', path='css/style.css') }}?v=44">
 </head>
 <body>
   <div class="bg-orbs" aria-hidden="true"><span></span><span></span><span></span></div>
   <header class="nav">
     <a href="/" class="brand" id="nav-home">Dan<span>Rita</span>World</a>
     <nav>
+      <a href="/slideshow" id="nav-slideshow">Slide Show</a>
+      <a href="/currency" id="nav-currency">Currency</a>
+      <a href="/units" id="nav-units">Units</a>
+      <a href="/drop" id="nav-drop">File Drop</a>
+      <a href="/calculator" id="nav-calculator">Calculator</a>
+      <a href="/convert" id="nav-convert">Convert File</a>
       {% if user %}
-        <a href="/dashboard" id="nav-dashboard">Dashboard</a>
+        <a href="/admin" id="nav-admin">Admin</a>
         <form action="/logout" method="post" class="inline">
           <button type="submit" class="btn btn-ghost" id="nav-logout">Log out</button>
         </form>
       {% else %}
         <a href="/login" id="nav-login">Log in</a>
-        <a href="/register" class="btn btn-primary" id="nav-register">Sign up</a>
+        <button type="button" class="btn btn-primary" id="nav-register" disabled aria-disabled="true" title="Sign up is currently disabled">Sign up</button>
       {% endif %}
     </nav>
   </header>
@@ -30,5 +36,37 @@
     {% block content %}{% endblock %}
   </main>
   <footer class="footer">© DanRitaWorld · danritaworld.ca</footer>
+  {% if user %}
+  <script>
+    window.addEventListener("pageshow", (event) => {
+      if (event.persisted) window.location.reload();
+    });
+
+    if (window.location.pathname.startsWith("/admin")) {
+      const IDLE_MS = 5 * 60 * 1000;
+      let lastActivity = Date.now();
+      let loggingOut = false;
+
+      const touch = () => { lastActivity = Date.now(); };
+      ["mousemove", "mousedown", "keydown", "scroll", "touchstart", "click", "input"].forEach(
+        (evt) => window.addEventListener(evt, touch, { passive: true })
+      );
+
+      setInterval(() => {
+        if (loggingOut) return;
+        if (Date.now() - lastActivity >= IDLE_MS) {
+          loggingOut = true;
+          fetch("/logout?scope=admin", { method: "POST", credentials: "same-origin" })
+            .catch(() => {})
+            .finally(() => {
+              window.location.replace(
+                "/login?error=Logged+out+after+5+minutes+of+inactivity."
+              );
+            });
+        }
+      }, 5000);
+    }
+  </script>
+  {% endif %}
 </body>
 </html>

@@ -1,0 +1,274 @@
+{% extends "base.html" %}
+{% block title %}File Drop · DanRitaWorld{% endblock %}
+{% block content %}
+<section class="card drop-card">
+  <div class="admin-header">
+    <div>
+      <p class="eyebrow">Large File Sharing</p>
+      <h1>File Drop</h1>
+      <p class="muted">Upload a file up to <strong>5 GB</strong> and get a direct download link. Files stay available for <strong>{{ ttl_days }} days</strong>.</p>
+    </div>
+    <span class="badge">Up to 5 GB</span>
+  </div>
+
+  {% if not r2_ready %}
+  <p class="error">Cloudflare R2 storage is not configured yet. Add <code>R2_ACCOUNT_ID</code>, <code>R2_ACCESS_KEY_ID</code>, <code>R2_SECRET_ACCESS_KEY</code>, and <code>R2_BUCKET</code> to your environment / Fly secrets to enable uploads.</p>
+  {% endif %}
+
+  <form id="drop-form" class="upload-form" autocomplete="off">
+    <label class="file-drop" id="drop-zone">
+      <span id="drop-file-label">Choose a file (up to 5 GB)</span>
+      <input type="file" id="drop-file" required {% if not r2_ready %}disabled{% endif %}>
+    </label>
+
+    <div class="form-row">
+      <label>
+        Your Name <span class="muted">(optional)</span>
+        <input type="text" id="drop-uploader" placeholder="e.g. Dan" maxlength="100" {% if not r2_ready %}disabled{% endif %}>
+      </label>
+      {% if needs_passcode %}
+      <label>
+        Upload Passcode
+        <input type="password" id="drop-passcode" placeholder="Enter shared passcode" autocomplete="one-time-code" data-lpignore="true" data-1p-ignore data-bwignore required {% if not r2_ready %}disabled{% endif %}>
+      </label>
+      {% endif %}
+    </div>
+
+    <label>
+      Note <span class="muted">(optional)</span>
+      <input type="text" id="drop-note" placeholder="What's in this file?" maxlength="500" {% if not r2_ready %}disabled{% endif %}>
+    </label>
+
+    <div class="drop-actions">
+      <button type="submit" class="btn btn-primary" id="drop-submit" {% if not r2_ready %}disabled{% endif %}>Upload File</button>
+      <button type="button" class="btn btn-danger-ghost" id="drop-cancel" hidden>Cancel</button>
+    </div>
+  </form>
+
+  <div id="drop-progress-wrap" class="progress-wrap" hidden>
+    <div class="progress-top">
+      <span id="drop-status">Preparing upload...</span>
+      <span id="drop-pct">0%</span>
+    </div>
+    <div class="progress-track">
+      <div class="progress-bar" id="drop-bar"></div>
+    </div>
+  </div>
+
+  <p id="drop-error" class="error" hidden></p>
+
+  <div id="drop-result" class="notice drop-result" hidden>
+    <strong>Upload complete! Share this download link:</strong>
+    <div class="share-row">
+      <input type="text" id="drop-share-url" readonly>
+      <button type="button" class="btn btn-primary btn-sm" id="drop-copy">Copy Link</button>
+      <a href="#" id="drop-open-link" class="btn btn-ghost btn-sm">Open</a>
+    </div>
+  </div>
+</section>
+
+<script>
+(() => {
+  const form = document.getElementById("drop-form");
+  const fileInput = document.getElementById("drop-file");
+  const fileLabel = document.getElementById("drop-file-label");
+  const uploaderInput = document.getElementById("drop-uploader");
+  const passcodeInput = document.getElementById("drop-passcode");
+  const noteInput = document.getElementById("drop-note");
+  const submitBtn = document.getElementById("drop-submit");
+  const cancelBtn = document.getElementById("drop-cancel");
+  const progressWrap = document.getElementById("drop-progress-wrap");
+  const statusEl = document.getElementById("drop-status");
+  const pctEl = document.getElementById("drop-pct");
+  const barEl = document.getElementById("drop-bar");
+  const errorEl = document.getElementById("drop-error");
+  const resultEl = document.getElementById("drop-result");
+  const shareInput = document.getElementById("drop-share-url");
+  const copyBtn = document.getElementById("drop-copy");
+  const openLink = document.getElementById("drop-open-link");
+
+  let activeAbort = null;
+  let activeUpload = null;
+
+  function fmtBytes(bytes) {
+    const units = ["B", "KB", "MB", "GB", "TB"];
+    let v = bytes, i = 0;
+    while (v >= 1024 && i < units.length - 1) { v /= 1024; i++; }
+    return `${i === 0 ? v : v.toFixed(2)} ${units[i]}`;
+  }
+
+  function showError(msg) {
+    errorEl.textContent = msg;
+    errorEl.hidden = false;
+  }
+
+  function setProgress(loaded, total, label) {
+    const pct = total > 0 ? Math.min(100, Math.round((loaded / total) * 100)) : 0;
+    barEl.style.width = `${pct}%`;
+    pctEl.textContent = `${pct}%`;
+    statusEl.textContent = label || `Uploading ${fmtBytes(loaded)} of ${fmtBytes(total)}...`;
+  }
+
+  fileInput?.addEventListener("change", () => {
+    const f = fileInput.files?.[0];
+    fileLabel.textContent = f ? `${f.name} (${fmtBytes(f.size)})` : "Choose a file (up to 5 GB)";
+  });
+
+  copyBtn?.addEventListener("click", async () => {
+    try {
+      await navigator.clipboard.writeText(shareInput.value);
+      copyBtn.textContent = "Copied!";
+      setTimeout(() => { copyBtn.textContent = "Copy Link"; }, 2000);
+    } catch {
+      shareInput.select();
+      document.execCommand("copy");
+    }
+  });
+
+  cancelBtn?.addEventListener("click", () => {
+    if (activeAbort) activeAbort.abort();
+  });
+
+  function putPartWithProgress(url, blob, signal, onProgress) {
+    return new Promise((resolve, reject) => {
+      const xhr = new XMLHttpRequest();
+      xhr.open("PUT", url);
+      xhr.upload.onprogress = (e) => {
+        if (e.lengthComputable) onProgress(e.loaded);
+      };
+      xhr.onload = () => {
+        if (xhr.status >= 200 && xhr.status < 300) {
+          const etag = xhr.getResponseHeader("ETag");
+          if (!etag) {
+            reject(new Error("Missing ETag from storage. Check R2 CORS ExposeHeaders includes ETag."));
+            return;
+          }
+          resolve(etag);
+        } else {
+          reject(new Error(`Storage upload failed (HTTP ${xhr.status}).`));
+        }
+      };
+      xhr.onerror = () => reject(new Error("Network error uploading to Cloudflare R2 (check CORS settings)."));
+      xhr.onabort = () => reject(new DOMException("Upload cancelled.", "AbortError"));
+      signal.addEventListener("abort", () => xhr.abort(), { once: true });
+      xhr.send(blob);
+    });
+  }
+
+  form?.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const file = fileInput.files?.[0];
+    if (!file) return;
+
+    errorEl.hidden = true;
+    resultEl.hidden = true;
+    progressWrap.hidden = false;
+    submitBtn.disabled = true;
+    cancelBtn.hidden = false;
+    setProgress(0, file.size, "Starting upload...");
+
+    const passcode = passcodeInput ? passcodeInput.value : "";
+    activeAbort = new AbortController();
+    activeUpload = null;
+
+    try {
+      const initResp = await fetch("/api/drops/init", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          filename: file.name,
+          size_bytes: file.size,
+          content_type: file.type || "application/octet-stream",
+          passcode,
+        }),
+        signal: activeAbort.signal,
+      });
+      const initData = await initResp.json();
+      if (!initResp.ok) throw new Error(initData.detail || "Could not start upload.");
+
+      activeUpload = { object_key: initData.object_key, upload_id: initData.upload_id, passcode };
+      const partSize = initData.part_size;
+      const totalParts = Math.ceil(file.size / partSize);
+      const completedParts = [];
+      let uploadedBase = 0;
+
+      for (let partNumber = 1; partNumber <= totalParts; partNumber++) {
+        const start = (partNumber - 1) * partSize;
+        const end = Math.min(start + partSize, file.size);
+        const chunk = file.slice(start, end);
+
+        const signResp = await fetch("/api/drops/sign-part", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            object_key: initData.object_key,
+            upload_id: initData.upload_id,
+            part_number: partNumber,
+            passcode,
+          }),
+          signal: activeAbort.signal,
+        });
+        const signData = await signResp.json();
+        if (!signResp.ok) throw new Error(signData.detail || "Could not sign upload chunk.");
+
+        const etag = await putPartWithProgress(
+          signData.url,
+          chunk,
+          activeAbort.signal,
+          (partLoaded) => setProgress(
+            uploadedBase + partLoaded,
+            file.size,
+            `Uploading part ${partNumber}/${totalParts} (${fmtBytes(uploadedBase + partLoaded)} / ${fmtBytes(file.size)})`
+          )
+        );
+        uploadedBase += chunk.size;
+        completedParts.push({ PartNumber: partNumber, ETag: etag });
+        setProgress(uploadedBase, file.size);
+      }
+
+      setProgress(file.size, file.size, "Finalizing file...");
+      const doneResp = await fetch("/api/drops/complete", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          token: initData.token,
+          object_key: initData.object_key,
+          upload_id: initData.upload_id,
+          filename: file.name,
+          size_bytes: file.size,
+          content_type: file.type || "application/octet-stream",
+          uploader_name: uploaderInput.value,
+          note: noteInput.value,
+          passcode,
+          parts: completedParts,
+        }),
+      });
+      const doneData = await doneResp.json();
+      if (!doneResp.ok) throw new Error(doneData.detail || "Could not finalize upload.");
+
+      activeUpload = null;
+      setProgress(file.size, file.size, "Upload complete!");
+      shareInput.value = doneData.download_url;
+      openLink.href = doneData.download_url;
+      resultEl.hidden = false;
+      form.reset();
+      fileLabel.textContent = "Choose a file (up to 5 GB)";
+    } catch (err) {
+      if (activeUpload) {
+        fetch("/api/drops/abort", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(activeUpload),
+        }).catch(() => {});
+      }
+      showError(err.name === "AbortError" ? "Upload cancelled." : (err.message || "Upload failed."));
+      progressWrap.hidden = true;
+    } finally {
+      submitBtn.disabled = false;
+      cancelBtn.hidden = true;
+      activeAbort = null;
+    }
+  });
+})();
+</script>
+{% endblock %}

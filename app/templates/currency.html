@@ -1,0 +1,214 @@
+{% extends "base.html" %}
+{% block title %}Currency Converter · DanRitaWorld{% endblock %}
+{% block description %}Live currency converter on DanRitaWorld.{% endblock %}
+{% block content %}
+<section class="card drop-card" id="currency">
+  <div class="admin-header">
+    <div>
+      <p class="eyebrow">Utility</p>
+      <h1>Currency Converter</h1>
+      <p class="muted">Convert between 160+ world currencies using live exchange rates.</p>
+    </div>
+    <span class="badge" id="fx-status-badge">Live</span>
+  </div>
+
+  <div class="fx-form">
+    <label>
+      Amount
+      <input type="number" id="fx-amount" value="100" min="0" step="any" inputmode="decimal" placeholder="Enter amount" autofocus>
+    </label>
+
+    <div class="fx-pair-row">
+      <label>
+        From
+        <select id="fx-from" aria-label="From currency"></select>
+      </label>
+      <button type="button" class="btn btn-ghost fx-swap-btn" id="fx-swap" title="Swap currencies" aria-label="Swap currencies">⇄</button>
+      <label>
+        To
+        <select id="fx-to" aria-label="To currency"></select>
+      </label>
+    </div>
+
+    <div class="fx-quick-pairs" aria-label="Quick currency pairs">
+      <button type="button" class="fx-chip" data-from="CAD" data-to="USD">CAD → USD</button>
+      <button type="button" class="fx-chip" data-from="USD" data-to="CAD">USD → CAD</button>
+      <button type="button" class="fx-chip" data-from="CAD" data-to="PHP">CAD → PHP</button>
+      <button type="button" class="fx-chip" data-from="USD" data-to="PHP">USD → PHP</button>
+      <button type="button" class="fx-chip" data-from="CAD" data-to="EUR">CAD → EUR</button>
+      <button type="button" class="fx-chip" data-from="CAD" data-to="GBP">CAD → GBP</button>
+      <button type="button" class="fx-chip" data-from="CAD" data-to="JPY">CAD → JPY</button>
+    </div>
+
+    <div class="fx-result-box" aria-live="polite">
+      <div class="fx-result-main" id="fx-result">Loading rates...</div>
+      <div class="muted fx-result-rate" id="fx-unit-rate">&nbsp;</div>
+    </div>
+    <p class="muted fx-updated" id="fx-updated" hidden></p>
+  </div>
+</section>
+
+<script>
+(() => {
+  const PAIR_KEY = "danrita_fx_pair_v1";
+  const POPULAR = [
+    ["CAD", "Canadian Dollar"],
+    ["USD", "US Dollar"],
+    ["PHP", "Philippine Peso"],
+    ["EUR", "Euro"],
+    ["GBP", "British Pound"],
+    ["JPY", "Japanese Yen"],
+    ["AUD", "Australian Dollar"],
+    ["CNY", "Chinese Yuan"],
+    ["HKD", "Hong Kong Dollar"],
+    ["SGD", "Singapore Dollar"],
+    ["KRW", "South Korean Won"],
+    ["TWD", "Taiwan Dollar"],
+    ["MXN", "Mexican Peso"],
+    ["CHF", "Swiss Franc"],
+    ["INR", "Indian Rupee"],
+    ["NZD", "New Zealand Dollar"],
+    ["THB", "Thai Baht"],
+    ["VND", "Vietnamese Dong"],
+    ["MYR", "Malaysian Ringgit"],
+    ["IDR", "Indonesian Rupiah"],
+    ["AED", "UAE Dirham"],
+    ["BRL", "Brazilian Real"],
+    ["SEK", "Swedish Krona"],
+    ["NOK", "Norwegian Krone"],
+    ["ZAR", "South African Rand"],
+  ];
+
+  const amountEl = document.getElementById("fx-amount");
+  const fromEl = document.getElementById("fx-from");
+  const toEl = document.getElementById("fx-to");
+  const swapBtn = document.getElementById("fx-swap");
+  const resultEl = document.getElementById("fx-result");
+  const unitRateEl = document.getElementById("fx-unit-rate");
+  const updatedEl = document.getElementById("fx-updated");
+  const badgeEl = document.getElementById("fx-status-badge");
+  if (!amountEl || !fromEl || !toEl || !resultEl) return;
+
+  let rates = null;
+
+  function loadSavedPair() {
+    try {
+      const saved = JSON.parse(localStorage.getItem(PAIR_KEY) || "null");
+      if (saved && saved.from && saved.to) return saved;
+    } catch {}
+    return { from: "CAD", to: "USD" };
+  }
+
+  function savePair() {
+    try {
+      localStorage.setItem(PAIR_KEY, JSON.stringify({ from: fromEl.value, to: toEl.value }));
+    } catch {}
+  }
+
+  function populateSelects(rateMap) {
+    const names = new Map(POPULAR);
+    const popularCodes = POPULAR.map(([c]) => c).filter((c) => !rateMap || rateMap[c]);
+    const extraCodes = rateMap
+      ? Object.keys(rateMap).filter((c) => !names.has(c)).sort()
+      : [];
+    const allCodes = [...popularCodes, ...extraCodes];
+    const saved = loadSavedPair();
+
+    [fromEl, toEl].forEach((sel) => {
+      const prev = sel.value;
+      sel.innerHTML = "";
+      allCodes.forEach((code) => {
+        const opt = document.createElement("option");
+        opt.value = code;
+        const label = names.get(code);
+        opt.textContent = label ? `${code} — ${label}` : code;
+        sel.appendChild(opt);
+      });
+      if (prev && allCodes.includes(prev)) sel.value = prev;
+    });
+
+    if (!fromEl.value || !allCodes.includes(fromEl.value)) {
+      fromEl.value = allCodes.includes(saved.from) ? saved.from : "CAD";
+    }
+    if (!toEl.value || !allCodes.includes(toEl.value)) {
+      toEl.value = allCodes.includes(saved.to) ? saved.to : "USD";
+    }
+  }
+
+  function fmtMoney(value, code) {
+    const zeroDec = ["JPY", "KRW", "VND", "IDR"].includes(code);
+    const decimals = zeroDec ? 0 : Math.abs(value) < 1 && value !== 0 ? 4 : 2;
+    return value.toLocaleString(undefined, {
+      minimumFractionDigits: decimals,
+      maximumFractionDigits: decimals,
+    });
+  }
+
+  function convert() {
+    if (!rates) return;
+    const amt = parseFloat(amountEl.value);
+    const from = fromEl.value;
+    const to = toEl.value;
+    const rFrom = rates[from];
+    const rTo = rates[to];
+    if (!rFrom || !rTo) return;
+
+    const unit = rTo / rFrom;
+    if (Number.isNaN(amt) || amt < 0) {
+      resultEl.textContent = `0.00 ${to}`;
+    } else {
+      const converted = amt * unit;
+      resultEl.textContent = `${fmtMoney(converted, to)} ${to}`;
+    }
+    const rateFmt = unit >= 100 ? unit.toFixed(2) : unit >= 1 ? unit.toFixed(4) : unit.toFixed(6);
+    unitRateEl.textContent = `1 ${from} = ${rateFmt} ${to}`;
+  }
+
+  populateSelects(null);
+  const initialPair = loadSavedPair();
+  fromEl.value = initialPair.from;
+  toEl.value = initialPair.to;
+
+  amountEl.addEventListener("input", convert);
+  fromEl.addEventListener("change", () => { savePair(); convert(); });
+  toEl.addEventListener("change", () => { savePair(); convert(); });
+
+  swapBtn?.addEventListener("click", () => {
+    const tmp = fromEl.value;
+    fromEl.value = toEl.value;
+    toEl.value = tmp;
+    savePair();
+    convert();
+  });
+
+  document.querySelectorAll(".fx-chip").forEach((chip) => {
+    chip.addEventListener("click", () => {
+      const f = chip.dataset.from;
+      const t = chip.dataset.to;
+      if (f && Array.from(fromEl.options).some((o) => o.value === f)) fromEl.value = f;
+      if (t && Array.from(toEl.options).some((o) => o.value === t)) toEl.value = t;
+      savePair();
+      convert();
+    });
+  });
+
+  fetch("/api/exchange-rates")
+    .then((r) => (r.ok ? r.json() : null))
+    .then((data) => {
+      if (!data || !data.ok || !data.rates) throw new Error("unavailable");
+      rates = data.rates;
+      populateSelects(rates);
+      convert();
+      if (data.updated && updatedEl) {
+        updatedEl.textContent = `Rates updated: ${data.updated}`;
+        updatedEl.hidden = false;
+      }
+    })
+    .catch(() => {
+      resultEl.textContent = "Rates temporarily unavailable";
+      unitRateEl.textContent = "Please refresh in a moment.";
+      if (badgeEl) badgeEl.textContent = "Offline";
+    });
+})();
+</script>
+{% endblock %}

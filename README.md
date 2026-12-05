@@ -63,3 +63,6 @@ Create a token with `fly tokens create deploy -x 999999h` and add it to GitHub â
 | `ALLOW_SIGNUP` | `false` to close registration            |
 | `DATA_DIR`     | Where `app.db` lives (`/data` on Fly)    |
 | `HTTPS_ONLY`   | Secure cookies (`true` on Fly)           |
+| `CAPTCHA_PROVIDER` | Optional comments CAPTCHA: `turnstile` (default), `hcaptcha`, or `recaptcha` |
+| `CAPTCHA_SITE_KEY` | Public site key for the CAPTCHA widget (or `TURNSTILE_SITE_KEY` / `HCAPTCHA_SITE_KEY` / `RECAPTCHA_SITE_KEY`) |
+| `CAPTCHA_SECRET_KEY` | Server secret key for CAPTCHA verification (or `TURNSTILE_SECRET_KEY` / `HCAPTCHA_SECRET_KEY` / `RECAPTCHA_SECRET_KEY`) |

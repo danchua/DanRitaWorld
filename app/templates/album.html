@@ -1,0 +1,88 @@
+{% extends "base.html" %}
+{% block title %}{{ album.title }} · Admin · DanRitaWorld{% endblock %}
+{% block content %}
+<section class="card admin-card">
+  <div class="admin-header">
+    <div>
+      <p class="eyebrow"><a href="/admin" id="back-to-admin">← Back to Admin</a></p>
+      <h1>{{ album.title }}</h1>
+      {% if album.description %}
+        <p class="muted">{{ album.description }}</p>
+      {% endif %}
+      <p class="muted">{{ album.photos | length }} item{{ '' if (album.photos | length) == 1 else 's' }} · Created {{ album.created_at.strftime('%B %d, %Y') }}</p>
+    </div>
+    <form method="post" action="/admin/albums/{{ album.id }}/delete" onsubmit="return confirm('Delete this album and all its media?');">
+      <button type="submit" class="btn btn-danger-ghost" id="delete-album-btn">Delete Album</button>
+    </form>
+  </div>
+
+  {% if error %}<p class="error">{{ error }}</p>{% endif %}
+  {% if notice %}<p class="notice">{{ notice }}</p>{% endif %}
+
+  <div class="admin-section">
+    <h2>Edit Album</h2>
+    <form method="post" action="/admin/albums/{{ album.id }}/update" class="album-form" id="edit-album-form">
+      <div class="form-row">
+        <label>
+          Album Title
+          <input type="text" name="title" id="edit-album-title" value="{{ album.title }}" maxlength="200" required>
+        </label>
+        <label>
+          Description <span class="muted">(optional)</span>
+          <input type="text" name="description" id="edit-album-description" value="{{ album.description }}" placeholder="A short note about this album" maxlength="500">
+        </label>
+      </div>
+      <div>
+        <button type="submit" class="btn btn-primary" id="edit-album-submit">Save Changes</button>
+      </div>
+    </form>
+  </div>
+
+  <div class="admin-section">
+    <h2>Upload Pictures &amp; Videos</h2>
+    <form method="post" action="/admin/albums/{{ album.id }}/photos" enctype="multipart/form-data" class="upload-form" id="upload-photos-form">
+      <label class="file-drop">
+        <span>Select one or more pictures or videos (JPG, PNG, GIF, WebP, MP4, WebM, MOV)</span>
+        <input type="file" name="files" id="photo-files" accept="image/*,video/*" multiple required>
+      </label>
+      <label>
+        Caption <span class="muted">(optional, applied to uploaded items)</span>
+        <input type="text" name="caption" id="photo-caption" placeholder="Add a caption" maxlength="300">
+      </label>
+      <div>
+        <button type="submit" class="btn btn-primary" id="upload-photos-submit">Upload Media</button>
+      </div>
+    </form>
+  </div>
+
+  <div class="admin-section">
+    <h2>Media ({{ album.photos | length }})</h2>
+    {% if album.photos %}
+    <div class="photo-grid">
+      {% for photo in album.photos %}
+      <figure class="photo-tile" id="photo-{{ photo.id }}">
+        {% if photo.is_video %}
+          <video src="/uploads/{{ album.id }}/{{ photo.filename }}" controls playsinline muted preload="metadata" class="album-media-video"></video>
+        {% else %}
+          <a href="/uploads/{{ album.id }}/{{ photo.filename }}" target="_blank" rel="noopener">
+            <img src="/uploads/{{ album.id }}/{{ photo.filename }}" alt="{{ photo.caption or photo.original_name }}" loading="lazy">
+          </a>
+        {% endif %}
+        <figcaption class="photo-meta">
+          <div class="photo-info">
+            <span class="photo-name">{{ photo.caption or photo.original_name }}</span>
+            <span class="muted photo-date">{{ photo.created_at.strftime('%Y-%m-%d %H:%M UTC') }}</span>
+          </div>
+          <form method="post" action="/admin/albums/{{ album.id }}/photos/{{ photo.id }}/delete">
+            <button type="submit" class="btn-icon" title="Delete photo" aria-label="Delete photo">✕</button>
+          </form>
+        </figcaption>
+      </figure>
+      {% endfor %}
+    </div>
+    {% else %}
+      <p class="muted">No pictures in this album yet. Use the upload form above to add some!</p>
+    {% endif %}
+  </div>
+</section>
+{% endblock %}

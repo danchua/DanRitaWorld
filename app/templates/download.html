@@ -1,0 +1,38 @@
+{% extends "base.html" %}
+{% block title %}{{ drop.original_name if drop else 'File Not Found' }} · DanRitaWorld{% endblock %}
+{% block content %}
+<section class="card drop-card">
+  {% if drop %}
+    <div class="admin-header">
+      <div>
+        <p class="eyebrow">Shared File</p>
+        <h1 class="download-title">{{ drop.original_name }}</h1>
+        <p class="muted">
+          <strong>{{ drop.size_label }}</strong>
+          {% if drop.uploader_name %} · Shared by <strong>{{ drop.uploader_name }}</strong>{% endif %}
+          · {{ drop.downloads }} download{{ '' if drop.downloads == 1 else 's' }}
+        </p>
+      </div>
+      <span class="badge">{{ drop.size_label }}</span>
+    </div>
+
+    {% if drop.note %}
+      <p class="drop-note">{{ drop.note }}</p>
+    {% endif %}
+
+    <p class="muted">Available until {{ drop.expires_at.strftime('%B %d, %Y at %H:%M UTC') }}.</p>
+
+    <div class="drop-actions">
+      <a href="/d/{{ drop.token }}/download" class="btn btn-primary" id="download-file-btn">Download File</a>
+      <a href="/drop" class="btn btn-ghost">Drop another file</a>
+    </div>
+  {% else %}
+    <p class="eyebrow">File Drop</p>
+    <h1>File not found or expired</h1>
+    <p class="muted">This download link is no longer available. Files expire automatically after 7 days.</p>
+    <div>
+      <a href="/drop" class="btn btn-primary">Go to File Drop</a>
+    </div>
+  {% endif %}
+</section>
+{% endblock %}

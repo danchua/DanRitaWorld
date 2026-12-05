@@ -1,0 +1,239 @@
+{% extends "base.html" %}
+{% block title %}Unit Converter · DanRitaWorld{% endblock %}
+{% block description %}Length, weight, temperature, volume, speed, and area unit converter on DanRitaWorld.{% endblock %}
+{% block content %}
+<section class="card drop-card" id="units">
+  <div class="admin-header">
+    <div>
+      <p class="eyebrow">Utility</p>
+      <h1>Unit Converter</h1>
+      <p class="muted">Instantly convert between metric, imperial, and cooking units across length, weight, temperature, cooking, volume, speed, and area.</p>
+    </div>
+    <span class="badge" id="unit-cat-badge">Length</span>
+  </div>
+
+  <div class="fx-form">
+    <div class="fx-quick-pairs" id="unit-categories" role="tablist" aria-label="Unit category">
+      <button type="button" class="fx-chip is-active" data-cat="length" role="tab" aria-selected="true">Length</button>
+      <button type="button" class="fx-chip" data-cat="weight" role="tab" aria-selected="false">Weight</button>
+      <button type="button" class="fx-chip" data-cat="temp" role="tab" aria-selected="false">Temperature</button>
+      <button type="button" class="fx-chip" data-cat="cooking" role="tab" aria-selected="false">Cooking</button>
+      <button type="button" class="fx-chip" data-cat="volume" role="tab" aria-selected="false">Volume</button>
+      <button type="button" class="fx-chip" data-cat="speed" role="tab" aria-selected="false">Speed</button>
+      <button type="button" class="fx-chip" data-cat="area" role="tab" aria-selected="false">Area</button>
+    </div>
+
+    <label>
+      Value
+      <input type="number" id="unit-value" value="1" step="any" inputmode="decimal" placeholder="Enter value" autofocus>
+    </label>
+
+    <div class="fx-pair-row">
+      <label>
+        From
+        <select id="unit-from" aria-label="From unit"></select>
+      </label>
+      <button type="button" class="btn btn-ghost fx-swap-btn" id="unit-swap" title="Swap units" aria-label="Swap units">⇄</button>
+      <label>
+        To
+        <select id="unit-to" aria-label="To unit"></select>
+      </label>
+    </div>
+
+    <div class="fx-result-box" aria-live="polite">
+      <div class="fx-result-main" id="unit-result">0.6214 mi</div>
+      <div class="muted fx-result-rate" id="unit-rate">1 km = 0.621371 mi</div>
+    </div>
+  </div>
+</section>
+
+<script>
+(() => {
+  const CATEGORIES = {
+    length: {
+      label: "Length",
+      defaults: ["km", "mi"],
+      units: {
+        km: { name: "Kilometre (km)", toBase: 1000 },
+        m: { name: "Metre (m)", toBase: 1 },
+        cm: { name: "Centimetre (cm)", toBase: 0.01 },
+        mm: { name: "Millimetre (mm)", toBase: 0.001 },
+        mi: { name: "Mile (mi)", toBase: 1609.344 },
+        yd: { name: "Yard (yd)", toBase: 0.9144 },
+        ft: { name: "Foot (ft)", toBase: 0.3048 },
+        in: { name: "Inch (in)", toBase: 0.0254 },
+      },
+    },
+    weight: {
+      label: "Weight",
+      defaults: ["kg", "lb"],
+      units: {
+        kg: { name: "Kilogram (kg)", toBase: 1 },
+        g: { name: "Gram (g)", toBase: 0.001 },
+        mg: { name: "Milligram (mg)", toBase: 0.000001 },
+        lb: { name: "Pound (lb)", toBase: 0.45359237 },
+        oz: { name: "Ounce (oz)", toBase: 0.028349523125 },
+      },
+    },
+    temp: {
+      label: "Temperature",
+      defaults: ["°C", "°F"],
+      units: {
+        "°C": { name: "Celsius (°C)" },
+        "°F": { name: "Fahrenheit (°F)" },
+        "K": { name: "Kelvin (K)" },
+      },
+    },
+    cooking: {
+      label: "Cooking",
+      defaults: ["cup", "tbsp"],
+      units: {
+        cup: { name: "US Cup (cup)", toBase: 236.5882365 },
+        "metric cup": { name: "Metric Cup (250 mL)", toBase: 250 },
+        tbsp: { name: "Tablespoon (tbsp)", toBase: 14.78676478125 },
+        tsp: { name: "Teaspoon (tsp)", toBase: 4.92892159375 },
+        "fl oz": { name: "Fluid Ounce (fl oz)", toBase: 29.5735295625 },
+        mL: { name: "Millilitre (mL)", toBase: 1 },
+        L: { name: "Litre (L)", toBase: 1000 },
+        pt: { name: "US Pint (pt)", toBase: 473.176473 },
+        qt: { name: "US Quart (qt)", toBase: 946.352946 },
+        gal: { name: "US Gallon (gal)", toBase: 3785.411784 },
+        dash: { name: "Dash (1/8 tsp)", toBase: 0.6161151992 },
+        pinch: { name: "Pinch (1/16 tsp)", toBase: 0.3080575996 },
+      },
+    },
+    volume: {
+      label: "Volume",
+      defaults: ["L", "gal"],
+      units: {
+        L: { name: "Litre (L)", toBase: 1 },
+        mL: { name: "Millilitre (mL)", toBase: 0.001 },
+        gal: { name: "US Gallon (gal)", toBase: 3.785411784 },
+        qt: { name: "US Quart (qt)", toBase: 0.946352946 },
+        pt: { name: "US Pint (pt)", toBase: 0.473176473 },
+        cup: { name: "Cup (cup)", toBase: 0.2365882365 },
+        "fl oz": { name: "Fluid Ounce (fl oz)", toBase: 0.0295735295625 },
+      },
+    },
+    speed: {
+      label: "Speed",
+      defaults: ["km/h", "mph"],
+      units: {
+        "km/h": { name: "km/h", toBase: 1 / 3.6 },
+        mph: { name: "mph", toBase: 0.44704 },
+        "m/s": { name: "m/s", toBase: 1 },
+        kn: { name: "Knots (kn)", toBase: 0.5144444444 },
+      },
+    },
+    area: {
+      label: "Area",
+      defaults: ["m²", "ft²"],
+      units: {
+        "m²": { name: "Square Metre (m²)", toBase: 1 },
+        "km²": { name: "Square km (km²)", toBase: 1e6 },
+        "ft²": { name: "Square Foot (ft²)", toBase: 0.09290304 },
+        acre: { name: "Acre", toBase: 4046.8564224 },
+        ha: { name: "Hectare (ha)", toBase: 10000 },
+      },
+    },
+  };
+
+  const catWrap = document.getElementById("unit-categories");
+  const catBadge = document.getElementById("unit-cat-badge");
+  const valEl = document.getElementById("unit-value");
+  const fromEl = document.getElementById("unit-from");
+  const toEl = document.getElementById("unit-to");
+  const swapBtn = document.getElementById("unit-swap");
+  const resultEl = document.getElementById("unit-result");
+  const rateEl = document.getElementById("unit-rate");
+  if (!catWrap || !valEl || !fromEl || !toEl || !resultEl) return;
+
+  let currentCat = "length";
+
+  function fmtNum(n) {
+    if (!Number.isFinite(n)) return "—";
+    const clean = Math.abs(n) < 1e-12 ? 0 : Number(n.toPrecision(8));
+    const abs = Math.abs(clean);
+    if (abs >= 1e9 || (abs > 0 && abs < 1e-5)) return clean.toExponential(4);
+    return clean.toLocaleString(undefined, { maximumFractionDigits: 6 });
+  }
+
+  function convertTemp(val, from, to) {
+    let c = val;
+    if (from === "°F") c = (val - 32) * (5 / 9);
+    else if (from === "K") c = val - 273.15;
+    if (to === "°F") return c * (9 / 5) + 32;
+    if (to === "K") return c + 273.15;
+    return c;
+  }
+
+  function compute(val, from, to) {
+    if (currentCat === "temp") return convertTemp(val, from, to);
+    const units = CATEGORIES[currentCat].units;
+    return (val * units[from].toBase) / units[to].toBase;
+  }
+
+  function updateUnitResult() {
+    const val = parseFloat(valEl.value);
+    const from = fromEl.value;
+    const to = toEl.value;
+    if (Number.isNaN(val)) {
+      resultEl.textContent = `— ${to}`;
+    } else {
+      const out = compute(val, from, to);
+      resultEl.textContent = `${fmtNum(out)} ${to}`;
+    }
+    if (currentCat === "temp") {
+      const refVal = from === "K" ? 273.15 : 0;
+      const refOut = compute(refVal, from, to);
+      rateEl.textContent = `${refVal} ${from} = ${fmtNum(refOut)} ${to}`;
+    } else {
+      const oneOut = compute(1, from, to);
+      rateEl.textContent = `1 ${from} = ${fmtNum(oneOut)} ${to}`;
+    }
+  }
+
+  function loadCategory(catKey) {
+    currentCat = catKey;
+    const cat = CATEGORIES[catKey];
+    if (catBadge) catBadge.textContent = cat.label;
+
+    catWrap.querySelectorAll(".fx-chip").forEach((btn) => {
+      const active = btn.dataset.cat === catKey;
+      btn.classList.toggle("is-active", active);
+      btn.setAttribute("aria-selected", String(active));
+    });
+
+    [fromEl, toEl].forEach((sel) => {
+      sel.innerHTML = "";
+      Object.entries(cat.units).forEach(([code, meta]) => {
+        const opt = document.createElement("option");
+        opt.value = code;
+        opt.textContent = meta.name;
+        sel.appendChild(opt);
+      });
+    });
+
+    fromEl.value = cat.defaults[0];
+    toEl.value = cat.defaults[1];
+    updateUnitResult();
+  }
+
+  catWrap.querySelectorAll(".fx-chip").forEach((btn) => {
+    btn.addEventListener("click", () => loadCategory(btn.dataset.cat));
+  });
+
+  valEl.addEventListener("input", updateUnitResult);
+  fromEl.addEventListener("change", updateUnitResult);
+  toEl.addEventListener("change", updateUnitResult);
+  swapBtn?.addEventListener("click", () => {
+    const tmp = fromEl.value;
+    fromEl.value = toEl.value;
+    toEl.value = tmp;
+    updateUnitResult();
+  });
+
+  loadCategory("length");
+})();
+</script>
+{% endblock %}
